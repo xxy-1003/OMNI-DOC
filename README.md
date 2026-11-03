@@ -14,6 +14,30 @@ Rather than switching between different applications, OMNI brings multiple ways 
 - **Flexible Editing** — Create, edit, and reorganise content directly within the workspace.
 - **AI-Assisted Editing** — Use AI to modify, summarise, restructure, and transform existing content.
 
+## Additional Features
+Beyond the five core modes, OMNI aims to provide additional tools to improve productivity, organisation, and the overall user experience.
+
+**AI-Powered Intelligence**
+*AI Assistant* — Interact with documents through natural-language conversations, ask questions, and request changes.
+
+*Smart Summarisation* — Generate summaries, key takeaways, and action items from existing content.
+
+*Smart Suggestions* — Receive AI-generated recommendations for improving, reorganising, or transforming information.
+
+**Workspace and Productivity**
+*Version History* — View previous document versions, track changes, and restore earlier versions.
+
+*Import and Export* — Import supported file formats and export content into formats such as PDF, DOCX, CSV, and Markdown.
+
+*Search and Organisation* — Search across document content and organise documents using folders, tags, and collections.
+
+**Enhanced Interaction**
+*Cross-Mode Selection* — Select information in one mode and highlight its corresponding content in another mode.
+
+*Interactive Presentation Mode* — Present document content in a cleaner, presentation-friendly layout.
+
+*Document Relationships* — Connect related documents and navigate between associated information.
+
 ## Five Perspectives
 
 OMNI currently introduces five core modes, each offering a different way to interact with the same underlying information.
