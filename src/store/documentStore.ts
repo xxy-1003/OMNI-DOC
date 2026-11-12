@@ -33,6 +33,10 @@ import {
   editAIDocument,
 } from "../services/api";
 
+// ---------------------------------------------------------------------------
+// Store interface
+// ---------------------------------------------------------------------------
+
 interface DocumentState {
   document: OmniDocument;
   documents: OmniDocument[];
@@ -94,47 +98,74 @@ interface DocumentState {
 }
 
 export const useDocumentStore = create<DocumentState>((set, get) => {
-  /**
-   * Persist the given document to the backend.
-   *
-   * Concurrency strategy: we snapshot the in-flight document version
-   * (by its updatedAt) before the await. After the save resolves we only
-   * apply the server response if the store's current document is still the
-   * same version we sent — a newer edit that arrived mid-flight will have
-   * already bumped updatedAt, so we leave it untouched and let its own
-   * in-flight persist win.
-   */
-  const persistDocument = async (document: OmniDocument) => {
-    set({ isSaving: true, error: null });
+  type Waiter = { resolve: () => void; reject: (error: unknown) => void };
+  type PendingSave = { document: OmniDocument; waiters: Waiter[] };
+  type QueueEntry = { pending: PendingSave | null; done: Promise<void> };
+  const queues = new Map<string, QueueEntry>();
+  const unsaved = new Map<string, OmniDocument>();
+  const failures = new Map<string, unknown>();
 
-    const sentVersion = document.updatedAt;
-
-    try {
-      const savedDocument = await saveDocumentOnServer(document);
-
-      set((state) => {
-        // Only replace if this save corresponds to the version we're
-        // currently holding (not superseded by a newer local edit).
-        const stillCurrent =
-          state.document.id === savedDocument.id &&
-          state.document.updatedAt === sentVersion;
-
-        return {
-          document: stillCurrent ? savedDocument : state.document,
-          isSaving: false,
+  // Each document has one worker. Pending snapshots are coalesced, but every
+  // caller waits for the snapshot containing its edit to finish saving.
+  const persistDocument = (document: OmniDocument): Promise<void> => {
+    const id = document.id;
+    unsaved.set(id, document);
+    const result = new Promise<void>((resolve, reject) => {
+      let entry = queues.get(id);
+      const waiter = { resolve, reject };
+      if (entry) {
+        entry.pending = {
+          document,
+          waiters: [...(entry.pending?.waiters ?? []), waiter],
         };
-      });
-    } catch (error) {
-      set({
-        isSaving: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to save document.",
-      });
-      // Re-throw so callers that care (e.g. REPL) can detect the failure.
-      throw error;
-    }
+        return;
+      }
+
+      entry = { pending: { document, waiters: [waiter] }, done: Promise.resolve() };
+      queues.set(id, entry);
+      const worker = entry;
+      if (get().document.id === id) set({ isSaving: true, error: null });
+      worker.done = (async () => {
+        try {
+          while (worker.pending) {
+            const batch = worker.pending;
+            worker.pending = null;
+            try {
+              const saved = await saveDocumentOnServer(batch.document);
+              failures.delete(id);
+              if (unsaved.get(id) === batch.document) unsaved.delete(id);
+              set((state) => ({
+                // Reference identity remains safe even for edits within one ms.
+                document: state.document === batch.document ? saved : state.document,
+                documents: state.documents.map((item) => item.id === id ? saved : item),
+                ...(state.document.id === id ? { error: null } : {}),
+              }));
+              batch.waiters.forEach(({ resolve }) => resolve());
+            } catch (error) {
+              failures.set(id, error);
+              if (get().document.id === id) {
+                set({ error: error instanceof Error ? error.message : "Unable to save document." });
+              }
+              batch.waiters.forEach(({ reject }) => reject(error));
+            }
+          }
+        } finally {
+          queues.delete(id);
+          if (get().document.id === id) set({ isSaving: false });
+        }
+      })();
+    });
+    return result;
+  };
+
+  const drainQueue = async (id: string): Promise<void> => {
+    while (queues.has(id)) await queues.get(id)!.done;
+    // Do not navigate away from failed edits and discard the retryable copy.
+    if (unsaved.has(id)) throw failures.get(id) ?? new Error("Document has unsaved changes. Retry saving first.");
+  };
+
+  const assertEditable = () => {
+    if (get().isLoading) throw new Error("Wait for the document to finish loading.");
   };
 
   return {
@@ -150,6 +181,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
       set({ isLoading: true, error: null });
 
       try {
+        await drainQueue(get().document.id);
         const generatedDocument = await generateAIDocument(prompt);
 
         set((state) => ({
@@ -184,6 +216,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
       set({ isLoading: true, error: null });
 
       try {
+        await drainQueue(currentDocument.id);
         const updatedDocument = await editAIDocument(
           currentDocument.id,
           instruction
@@ -213,6 +246,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
       set({ isLoading: true, error: null });
 
       try {
+        await drainQueue(get().document.id);
         const document = await createDocumentOnServer(title);
 
         set((state) => ({
@@ -255,6 +289,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
       set({ isLoading: true, error: null });
 
       try {
+        await drainQueue(get().document.id);
         const document = await getDocument(id);
         set({ document, isLoading: false });
       } catch (error) {
@@ -269,30 +304,35 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     saveCurrentDocument: async () => {
+      assertEditable();
       await persistDocument(get().document);
     },
 
     // --- Block operations ---
 
     addContentBlock: async (type, content) => {
+      assertEditable();
       const updatedDocument = addBlock(get().document, type, content);
       set({ document: updatedDocument });
       await persistDocument(updatedDocument);
     },
 
     updateContentBlock: async (blockId, updates) => {
+      assertEditable();
       const updatedDocument = updateBlock(get().document, blockId, updates);
       set({ document: updatedDocument });
       await persistDocument(updatedDocument);
     },
 
     deleteContentBlock: async (blockId) => {
+      assertEditable();
       const updatedDocument = deleteBlock(get().document, blockId);
       set({ document: updatedDocument });
       await persistDocument(updatedDocument);
     },
 
     updateTitle: async (title) => {
+      assertEditable();
       const updatedDocument = updateDocumentTitle(get().document, title);
       set({ document: updatedDocument });
       await persistDocument(updatedDocument);
@@ -301,6 +341,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     // --- Relationship operations ---
 
     addRelationship: async (sourceBlockId, targetBlockId, type, label) => {
+      assertEditable();
       const result = addRelationship(
         get().document,
         sourceBlockId,
@@ -329,6 +370,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     updateRelationship: async (relationshipId, updates) => {
+      assertEditable();
       const updatedDocument = updateRelationship(
         get().document,
         relationshipId,
@@ -339,6 +381,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     deleteRelationship: async (relationshipId) => {
+      assertEditable();
       const updatedDocument = deleteRelationship(
         get().document,
         relationshipId
@@ -350,6 +393,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     // --- Node position operations ---
 
     setNodePosition: async (view, blockId, position) => {
+      assertEditable();
       const updatedDocument = setNodePosition(
         get().document,
         view,
@@ -361,6 +405,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     setViewNodePositions: async (view, positions) => {
+      assertEditable();
       const updatedDocument = setViewNodePositions(
         get().document,
         view,

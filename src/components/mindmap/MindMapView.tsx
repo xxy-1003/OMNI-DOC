@@ -121,20 +121,10 @@ export function MindMapView() {
   const isDocumentSaved = documents.some((d) => d.id === document.id);
 
   // ---------------------------------------------------------------------------
-  // Position state: computed from saved data + auto-layout.
-  //
-  // We use a "version" state derived from the doc key. When the doc key
-  // changes, `basePositions` changes (new useMemo result), and we reset
-  // `positions` using the useState initialiser pattern via a key on the
-  // component — but since we cannot use a key on the hook itself, we
-  // instead store a `posVersion` that tracks the last docKey we synced,
-  // and use the useState functional updater inside an effect to sync.
-  //
-  // The effect is intentionally synchronised to `basePositions` (not docKey)
-  // so we always use the most-recently computed layout.
+  // Fix 6: Use actual block IDs in docKey so replacing a block (delete + add
+  // = same count) or reopening with same block count triggers a position reset.
   // ---------------------------------------------------------------------------
-
-  const docKey = `${document.id}:${document.blocks.length}`;
+  const docKey = `${document.id}:${document.blocks.map((b) => b.id).join(",")}:${JSON.stringify(document.views.mindMap?.nodePositions ?? {})}`;
 
   const basePositions = useMemo(() => {
     const saved = document.views.mindMap?.nodePositions ?? {};
@@ -148,9 +138,6 @@ export function MindMapView() {
   const [positions, setPositions] = useState<Record<string, NodePos>>(basePositions);
   const positionsRef = useRef<Record<string, NodePos>>(basePositions);
 
-  // Sync positions when the document identity or block count changes.
-  // Using useEffect here is correct: positions are derived from props/state
-  // and are updated after the commit phase to avoid cascading renders.
   const syncedDocKey = useRef(docKey);
   useEffect(() => {
     if (syncedDocKey.current !== docKey) {
@@ -179,12 +166,32 @@ export function MindMapView() {
   const dragRef = useRef<DragState | null>(null);
 
   // ---------------------------------------------------------------------------
+  // Fix 6: Reset connect/edit/selection state when the document ID changes.
+  // ---------------------------------------------------------------------------
+  const prevDocId = useRef(document.id);
+  useEffect(() => {
+    if (prevDocId.current !== document.id) {
+      prevDocId.current = document.id;
+      setConnectState({ phase: "idle" });
+      setEditingId(null);
+      setEditDraft("");
+      setSelectedEdgeId(null);
+      setLocalError(null);
+      setConnectLabel("");
+      dragRef.current = null;
+    }
+  }, [document.id]);
+
+  // ---------------------------------------------------------------------------
   // Drag handlers
   // ---------------------------------------------------------------------------
 
   const onNodePointerDown = useCallback(
     (e: React.PointerEvent<SVGGElement>, blockId: string) => {
       if (connectState.phase !== "idle") return;
+      // Fix 6: Don't start a drag when an inline edit is active on this node.
+      if (editingId !== null || useDocumentStore.getState().isLoading) return;
+      if ((e.target as Element).closest(".graph-node__delete-btn")) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       const pos = positionsRef.current[blockId] ?? { x: 0, y: 0 };
       dragRef.current = {
@@ -195,7 +202,7 @@ export function MindMapView() {
         startNodeY: pos.y,
       };
     },
-    [connectState.phase]
+    [connectState.phase, editingId]
   );
 
   const onPointerMove = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
@@ -203,10 +210,12 @@ export function MindMapView() {
     if (!drag) return;
     const dx = e.clientX - drag.startMouseX;
     const dy = e.clientY - drag.startMouseY;
-    setPositions((prev) => ({
-      ...prev,
+    const next = {
+      ...positionsRef.current,
       [drag.blockId]: { x: drag.startNodeX + dx, y: drag.startNodeY + dy },
-    }));
+    };
+    positionsRef.current = next;
+    setPositions(next);
   }, []);
 
   const onPointerUp = useCallback(() => {
@@ -215,7 +224,9 @@ export function MindMapView() {
     dragRef.current = null;
     const pos = positionsRef.current[drag.blockId];
     if (pos && isDocumentSaved) {
-      setNodePositionStore("mindMap", drag.blockId, pos);
+      setNodePositionStore("mindMap", drag.blockId, pos).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save position.");
+      });
     }
   }, [isDocumentSaved, setNodePositionStore]);
 
@@ -225,7 +236,9 @@ export function MindMapView() {
 
   const handleAddNode = async () => {
     if (!isDocumentSaved) return;
-    await addContentBlock("concept", "New concept");
+    await addContentBlock("concept", "New concept").catch((error: unknown) => {
+      setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -238,12 +251,19 @@ export function MindMapView() {
     setEditDraft(typeof block.content === "string" ? block.content : "");
   };
 
+  // Fix 6: Guard against double-commit (onBlur + Enter both fire).
+  const commitInProgress = useRef(false);
   const commitEdit = async () => {
+    if (commitInProgress.current) return;
+    commitInProgress.current = true;
     if (editingId && editDraft.trim()) {
-      await updateContentBlock(editingId, { content: editDraft });
+      await updateContentBlock(editingId, { content: editDraft }).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+      });
     }
     setEditingId(null);
     setEditDraft("");
+    commitInProgress.current = false;
   };
 
   // ---------------------------------------------------------------------------
@@ -267,7 +287,10 @@ export function MindMapView() {
         blockId,
         connectType,
         connectLabel.trim() || undefined
-      );
+      ).catch((error: unknown) => ({
+        ok: false as const,
+        error: error instanceof Error ? error.message : "Failed to save connection.",
+      }));
       setConnectState({ phase: "idle" });
       setConnectLabel("");
       if (!result.ok) setLocalError(result.error);
@@ -275,25 +298,44 @@ export function MindMapView() {
   };
 
   // ---------------------------------------------------------------------------
-  // Keyboard shortcuts
+  // Fix 5: Keyboard shortcuts
+  // - Escape always fires (global reset).
+  // - Delete/Backspace is guarded against editable targets so it doesn't
+  //   fire while typing in toolbar inputs or the inline node editor.
+  // - Handler is not async; promise errors are caught via .catch().
   // ---------------------------------------------------------------------------
 
   const handleKeyDown = useCallback(
-    async (e: KeyboardEvent) => {
+    (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setConnectState({ phase: "idle" });
         setEditingId(null);
         setSelectedEdgeId(null);
         return;
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && editingId === null) {
+
+      // Guard: don't intercept Delete/Backspace while typing in any input
+      const tag = (e.target as HTMLElement).tagName.toLowerCase();
+      const isEditable =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (e.target as HTMLElement).isContentEditable;
+
+      if (isEditable) return;
+
+      if (e.key === "Delete" || e.key === "Backspace") {
         if (selectedEdgeId) {
-          await deleteRelationship(selectedEdgeId);
+          deleteRelationship(selectedEdgeId).catch((err: unknown) => {
+            setLocalError(
+              err instanceof Error ? err.message : "Failed to delete edge."
+            );
+          });
           setSelectedEdgeId(null);
         }
       }
     },
-    [selectedEdgeId, editingId, deleteRelationship]
+    [selectedEdgeId, deleteRelationship]
   );
 
   useEffect(() => {
@@ -313,7 +355,9 @@ export function MindMapView() {
     setPositions(freshPositions);
     positionsRef.current = freshPositions;
     if (isDocumentSaved) {
-      await setViewNodePositions("mindMap", freshPositions);
+      await setViewNodePositions("mindMap", freshPositions).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save layout.");
+      });
     }
   };
 
@@ -409,12 +453,18 @@ export function MindMapView() {
           Auto-layout
         </button>
 
+        {/* Fix 5: Use .catch() instead of async onClick to handle errors. */}
         {selectedEdgeId && (
           <button
             className="btn btn--sm btn--danger"
-            onClick={async () => {
-              await deleteRelationship(selectedEdgeId);
+            onClick={() => {
+              const edgeId = selectedEdgeId;
               setSelectedEdgeId(null);
+              deleteRelationship(edgeId).catch((err: unknown) => {
+                setLocalError(
+                  err instanceof Error ? err.message : "Failed to delete edge."
+                );
+              });
             }}
           >
             Delete edge
@@ -608,12 +658,16 @@ export function MindMapView() {
                 </text>
               )}
 
-              {/* Delete button (visible on hover via CSS) */}
+              {/* Fix 5: Delete button uses .catch() instead of async onClick */}
               <g
                 className="graph-node__delete-btn"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
-                  await deleteContentBlock(block.id);
+                  deleteContentBlock(block.id).catch((err: unknown) => {
+                    setLocalError(
+                      err instanceof Error ? err.message : "Failed to delete node."
+                    );
+                  });
                 }}
               >
                 <circle

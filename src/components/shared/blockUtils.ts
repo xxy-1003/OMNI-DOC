@@ -51,3 +51,27 @@ export function blockTypeLabel(type: ContentBlock["type"]): string {
 export function blockTypeClass(type: ContentBlock["type"]): string {
   return `block-type-${type}`;
 }
+
+/**
+ * Returns the full searchable text of a block for REPL search.
+ * Never truncates. Structured content is serialised for search only —
+ * the stored data is never modified.
+ */
+export function blockSearchText(block: ContentBlock): string {
+  const { content } = block;
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) return content.join("\n");
+  // Record/table: search all leaf values recursively
+  return extractValues(content).join("\n");
+}
+
+function extractValues(value: unknown): string[] {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return [String(value)];
+  }
+  if (Array.isArray(value)) return value.flatMap(extractValues);
+  if (value !== null && typeof value === "object") {
+    return Object.values(value).flatMap(extractValues);
+  }
+  return [];
+}

@@ -31,5 +31,8 @@
   "include": [
     "src",
     "shared"
+  ],
+  "exclude": [
+    "src/__tests__"
   ]
 }

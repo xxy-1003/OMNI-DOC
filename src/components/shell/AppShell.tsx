@@ -45,7 +45,7 @@ export function AppShell({ mode, onModeChange, children }: AppShellProps) {
   const handleTitleCommit = async () => {
     setEditingTitle(false);
     if (titleDraft.trim() && titleDraft !== document.title) {
-      await updateTitle(titleDraft.trim());
+      await updateTitle(titleDraft.trim()).catch(() => {});
     }
   };
 

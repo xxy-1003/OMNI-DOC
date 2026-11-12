@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { OmniDocument } from "../../core/document";
 import { useDocumentStore } from "../../store/documentStore";
-import { blockLabel, blockTypeLabel } from "../shared/blockUtils";
+import { blockLabel, blockSearchText, blockTypeLabel } from "../shared/blockUtils";
 import { parseCommand } from "./replParser";
+import { resolveId } from "./replUtils";
 
 // ---------------------------------------------------------------------------
 // Output entry types
@@ -40,19 +41,22 @@ const HELP_TEXT = `Available commands:
   list blocks                       List all content blocks
   list relationships                List all relationships
   add <type> <content>              Add a new block
-    Types: heading paragraph list table concept process decision
+    Types: heading paragraph concept process decision
+    Create structured lists/tables in Text or Grid mode.
   update <blockId> <content>        Update a block's text content
   delete <blockId>                  Delete a block (also removes its connections)
   connect <srcId> <tgtId> [type=related] [label="text"]
                                     Add a relationship between two blocks
     Types: parent-child related next branch
+    Use label="Your label" to annotate the connection (quotes required for spaces).
   disconnect <relationshipId>       Remove a relationship
-  search <query>                    Search block content (case-insensitive)
+  search <query>                    Search block content (case-insensitive, full text)
 
 Tips:
   • IDs are shown in brackets when you list blocks/relationships.
   • Use quotes for content with spaces: add concept "My new idea"
-  • connect defaults to type=related if no type given.`;
+  • connect defaults to type=related if no type given.
+  • ID prefix matching is supported — use enough chars to be unambiguous.`;
 
 // ---------------------------------------------------------------------------
 // Execute command against document
@@ -123,10 +127,6 @@ async function executeCommand(
 
     try {
       await store.addContentBlock(command.blockType, command.content);
-      // After addContentBlock the document in the store is updated; find the
-      // newly added block by looking at the refreshed store state via the
-      // returned document — we can't get the new ID here directly, so we
-      // report success generically and advise listing.
       return {
         kind: "success",
         text: `Added ${command.blockType} block. Run 'list blocks' to see the new ID.`,
@@ -137,38 +137,26 @@ async function executeCommand(
   }
 
   if (command.cmd === "update") {
-    const block = document.blocks.find((b) => b.id === command.blockId);
-    if (!block) {
-      // Allow prefix matching for usability (first 8 chars of UUID)
-      const partial = document.blocks.find((b) =>
-        b.id.startsWith(command.blockId)
-      );
-      if (!partial) {
-        return {
-          kind: "error",
-          text: `Block "${command.blockId}" not found. Run 'list blocks' to see IDs.`,
-        };
-      }
-      command.blockId = partial.id;
+    const resolved = resolveId(document.blocks, command.blockId, "Block");
+    if (!resolved.ok) {
+      return { kind: "error", text: resolved.error };
     }
+    const blockId = resolved.id;
 
-    const targetBlock = document.blocks.find((b) => b.id === command.blockId);
-    if (!targetBlock) {
-      return { kind: "error", text: `Block "${command.blockId}" not found.` };
-    }
+    const targetBlock = document.blocks.find((b) => b.id === blockId)!;
 
     if (typeof targetBlock.content !== "string") {
       return {
         kind: "error",
-        text: `Block "${command.blockId}" has structured content (${targetBlock.type}). Use the Text or Grid view to edit it.`,
+        text: `Block "${blockId}" has structured content (${targetBlock.type}). Use the Text or Grid view to edit it.`,
       };
     }
 
     try {
-      await store.updateContentBlock(command.blockId, { content: command.content });
+      await store.updateContentBlock(blockId, { content: command.content });
       return {
         kind: "success",
-        text: `Updated block [${command.blockId}].`,
+        text: `Updated block [${blockId}].`,
       };
     } catch {
       return { kind: "error", text: "Failed to save update to backend." };
@@ -176,19 +164,11 @@ async function executeCommand(
   }
 
   if (command.cmd === "delete") {
-    // Support prefix matching
-    let blockId = command.blockId;
-    const exact = document.blocks.find((b) => b.id === blockId);
-    if (!exact) {
-      const partial = document.blocks.find((b) => b.id.startsWith(blockId));
-      if (!partial) {
-        return {
-          kind: "error",
-          text: `Block "${blockId}" not found. Run 'list blocks' to see IDs.`,
-        };
-      }
-      blockId = partial.id;
+    const resolved = resolveId(document.blocks, command.blockId, "Block");
+    if (!resolved.ok) {
+      return { kind: "error", text: resolved.error };
     }
+    const blockId = resolved.id;
 
     try {
       await store.deleteContentBlock(blockId);
@@ -202,31 +182,18 @@ async function executeCommand(
   }
 
   if (command.cmd === "connect") {
-    // Support prefix matching for IDs
-    let sourceId = command.sourceId;
-    let targetId = command.targetId;
-
-    if (!document.blocks.find((b) => b.id === sourceId)) {
-      const partial = document.blocks.find((b) => b.id.startsWith(sourceId));
-      if (!partial) {
-        return {
-          kind: "error",
-          text: `Source block "${sourceId}" not found. Run 'list blocks' to see IDs.`,
-        };
-      }
-      sourceId = partial.id;
+    const srcResolved = resolveId(document.blocks, command.sourceId, "Block");
+    if (!srcResolved.ok) {
+      return { kind: "error", text: srcResolved.error };
     }
 
-    if (!document.blocks.find((b) => b.id === targetId)) {
-      const partial = document.blocks.find((b) => b.id.startsWith(targetId));
-      if (!partial) {
-        return {
-          kind: "error",
-          text: `Target block "${targetId}" not found. Run 'list blocks' to see IDs.`,
-        };
-      }
-      targetId = partial.id;
+    const tgtResolved = resolveId(document.blocks, command.targetId, "Block");
+    if (!tgtResolved.ok) {
+      return { kind: "error", text: tgtResolved.error };
     }
+
+    const sourceId = srcResolved.id;
+    const targetId = tgtResolved.id;
 
     const result = await store.addRelationship(
       sourceId,
@@ -246,20 +213,15 @@ async function executeCommand(
   }
 
   if (command.cmd === "disconnect") {
-    let relId = command.relationshipId;
-    const exact = document.relationships.find((r) => r.id === relId);
-    if (!exact) {
-      const partial = document.relationships.find((r) =>
-        r.id.startsWith(relId)
-      );
-      if (!partial) {
-        return {
-          kind: "error",
-          text: `Relationship "${relId}" not found. Run 'list relationships' to see IDs.`,
-        };
-      }
-      relId = partial.id;
+    const resolved = resolveId(
+      document.relationships,
+      command.relationshipId,
+      "Relationship"
+    );
+    if (!resolved.ok) {
+      return { kind: "error", text: resolved.error };
     }
+    const relId = resolved.id;
 
     try {
       await store.deleteRelationship(relId);
@@ -274,10 +236,9 @@ async function executeCommand(
 
   if (command.cmd === "search") {
     const q = command.query.toLowerCase();
-    const matches = document.blocks.filter((b) => {
-      const text = blockLabel(b).toLowerCase();
-      return text.includes(q);
-    });
+    const matches = document.blocks.filter((b) =>
+      blockSearchText(b).toLowerCase().includes(q)
+    );
 
     if (matches.length === 0) {
       return { kind: "output", text: `No blocks match "${command.query}".` };
@@ -340,7 +301,7 @@ export function ReplView() {
 
   const handleSubmit = async () => {
     const raw = input.trim();
-    if (!raw) return;
+    if (!raw || isRunning) return;
 
     appendOutput("input", `> ${raw}`);
     setInput("");
@@ -348,7 +309,8 @@ export function ReplView() {
     setHistory((prev) => [raw, ...prev.slice(0, 99)]);
     setIsRunning(true);
 
-    const result = await executeCommand(raw, document, {
+    try {
+      const result = await executeCommand(raw, document, {
       addContentBlock,
       updateContentBlock,
       deleteContentBlock,
@@ -356,8 +318,12 @@ export function ReplView() {
       deleteRelationship,
     }, isDocumentSaved);
 
-    appendOutput(result.kind, result.text);
-    setIsRunning(false);
+      appendOutput(result.kind, result.text);
+    } catch (error) {
+      appendOutput("error", error instanceof Error ? error.message : "Command failed.");
+    } finally {
+      setIsRunning(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

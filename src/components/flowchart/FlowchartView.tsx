@@ -120,10 +120,9 @@ export function FlowchartView() {
   const isDocumentSaved = documents.some((d) => d.id === document.id);
 
   // ---------------------------------------------------------------------------
-  // Position state: computed from saved data + auto-layout.
+  // Fix 6: Use actual block IDs in docKey.
   // ---------------------------------------------------------------------------
-
-  const docKey = `${document.id}:${document.blocks.length}`;
+  const docKey = `${document.id}:${document.blocks.map((b) => b.id).join(",")}:${JSON.stringify(document.views.flowchart?.nodePositions ?? {})}`;
 
   const basePositions = useMemo(() => {
     const saved = document.views.flowchart?.nodePositions ?? {};
@@ -162,12 +161,32 @@ export function FlowchartView() {
   const dragRef = useRef<DragState | null>(null);
 
   // ---------------------------------------------------------------------------
+  // Fix 6: Reset connect/edit/selection state when the document ID changes.
+  // ---------------------------------------------------------------------------
+  const prevDocId = useRef(document.id);
+  useEffect(() => {
+    if (prevDocId.current !== document.id) {
+      prevDocId.current = document.id;
+      setConnectState({ phase: "idle" });
+      setEditingId(null);
+      setEditDraft("");
+      setSelectedEdgeId(null);
+      setLocalError(null);
+      setConnectLabel("");
+      dragRef.current = null;
+    }
+  }, [document.id]);
+
+  // ---------------------------------------------------------------------------
   // Drag
   // ---------------------------------------------------------------------------
 
   const onNodePointerDown = useCallback(
     (e: React.PointerEvent<SVGGElement>, blockId: string) => {
       if (connectState.phase !== "idle") return;
+      // Fix 6: Don't start a drag when an inline edit is active on this node.
+      if (editingId !== null || useDocumentStore.getState().isLoading) return;
+      if ((e.target as Element).closest(".graph-node__delete-btn")) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       const pos = positionsRef.current[blockId] ?? { x: 0, y: 0 };
       dragRef.current = {
@@ -178,7 +197,7 @@ export function FlowchartView() {
         startNodeY: pos.y,
       };
     },
-    [connectState.phase]
+    [connectState.phase, editingId]
   );
 
   const onPointerMove = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
@@ -186,10 +205,12 @@ export function FlowchartView() {
     if (!drag) return;
     const dx = e.clientX - drag.startMouseX;
     const dy = e.clientY - drag.startMouseY;
-    setPositions((prev) => ({
-      ...prev,
+    const next = {
+      ...positionsRef.current,
       [drag.blockId]: { x: drag.startNodeX + dx, y: drag.startNodeY + dy },
-    }));
+    };
+    positionsRef.current = next;
+    setPositions(next);
   }, []);
 
   const onPointerUp = useCallback(() => {
@@ -198,30 +219,50 @@ export function FlowchartView() {
     dragRef.current = null;
     const pos = positionsRef.current[drag.blockId];
     if (pos && isDocumentSaved) {
-      setNodePositionStore("flowchart", drag.blockId, pos);
+      setNodePositionStore("flowchart", drag.blockId, pos).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save position.");
+      });
     }
   }, [isDocumentSaved, setNodePositionStore]);
 
   // ---------------------------------------------------------------------------
-  // Keyboard shortcuts
+  // Fix 5: Keyboard shortcuts
+  // - Escape always fires (global reset).
+  // - Delete/Backspace is guarded against editable targets.
+  // - Handler is not async; promise errors are caught via .catch().
   // ---------------------------------------------------------------------------
 
   const handleKeyDown = useCallback(
-    async (e: KeyboardEvent) => {
+    (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setConnectState({ phase: "idle" });
         setEditingId(null);
         setSelectedEdgeId(null);
         return;
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && editingId === null) {
+
+      // Guard: don't intercept Delete/Backspace while typing in any input
+      const tag = (e.target as HTMLElement).tagName.toLowerCase();
+      const isEditable =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (e.target as HTMLElement).isContentEditable;
+
+      if (isEditable) return;
+
+      if (e.key === "Delete" || e.key === "Backspace") {
         if (selectedEdgeId) {
-          await deleteRelationship(selectedEdgeId);
+          deleteRelationship(selectedEdgeId).catch((err: unknown) => {
+            setLocalError(
+              err instanceof Error ? err.message : "Failed to delete edge."
+            );
+          });
           setSelectedEdgeId(null);
         }
       }
     },
-    [selectedEdgeId, editingId, deleteRelationship]
+    [selectedEdgeId, deleteRelationship]
   );
 
   useEffect(() => {
@@ -235,12 +276,16 @@ export function FlowchartView() {
 
   const handleAddProcess = async () => {
     if (!isDocumentSaved) return;
-    await addContentBlock("process", "New process");
+    await addContentBlock("process", "New process").catch((error: unknown) => {
+      setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+    });
   };
 
   const handleAddDecision = async () => {
     if (!isDocumentSaved) return;
-    await addContentBlock("decision", "Decision?");
+    await addContentBlock("decision", "Decision?").catch((error: unknown) => {
+      setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -253,12 +298,19 @@ export function FlowchartView() {
     setEditDraft(typeof block.content === "string" ? block.content : "");
   };
 
+  // Fix 6: Guard against double-commit (onBlur + Enter both fire).
+  const commitInProgress = useRef(false);
   const commitEdit = async () => {
+    if (commitInProgress.current) return;
+    commitInProgress.current = true;
     if (editingId && editDraft.trim()) {
-      await updateContentBlock(editingId, { content: editDraft });
+      await updateContentBlock(editingId, { content: editDraft }).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+      });
     }
     setEditingId(null);
     setEditDraft("");
+    commitInProgress.current = false;
   };
 
   // ---------------------------------------------------------------------------
@@ -282,7 +334,10 @@ export function FlowchartView() {
         blockId,
         connectType,
         connectLabel.trim() || undefined
-      );
+      ).catch((error: unknown) => ({
+        ok: false as const,
+        error: error instanceof Error ? error.message : "Failed to save connection.",
+      }));
       setConnectState({ phase: "idle" });
       setConnectLabel("");
       if (!result.ok) setLocalError(result.error);
@@ -298,7 +353,9 @@ export function FlowchartView() {
     setPositions(freshPositions);
     positionsRef.current = freshPositions;
     if (isDocumentSaved) {
-      await setViewNodePositions("flowchart", freshPositions);
+      await setViewNodePositions("flowchart", freshPositions).catch((error: unknown) => {
+        setLocalError(error instanceof Error ? error.message : "Failed to save layout.");
+      });
     }
   };
 
@@ -396,12 +453,18 @@ export function FlowchartView() {
           Auto-layout
         </button>
 
+        {/* Fix 5: Use .catch() instead of async onClick to handle errors. */}
         {selectedEdgeId && (
           <button
             className="btn btn--sm btn--danger"
-            onClick={async () => {
-              await deleteRelationship(selectedEdgeId);
+            onClick={() => {
+              const edgeId = selectedEdgeId;
               setSelectedEdgeId(null);
+              deleteRelationship(edgeId).catch((err: unknown) => {
+                setLocalError(
+                  err instanceof Error ? err.message : "Failed to delete edge."
+                );
+              });
             }}
           >
             Delete edge
@@ -610,12 +673,16 @@ export function FlowchartView() {
                 </text>
               )}
 
-              {/* Delete button */}
+              {/* Fix 5: Delete button uses .catch() instead of async onClick */}
               <g
                 className="graph-node__delete-btn"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
-                  await deleteContentBlock(block.id);
+                  deleteContentBlock(block.id).catch((err: unknown) => {
+                    setLocalError(
+                      err instanceof Error ? err.message : "Failed to delete node."
+                    );
+                  });
                 }}
               >
                 <circle

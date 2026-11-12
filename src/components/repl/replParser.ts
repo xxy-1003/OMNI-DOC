@@ -27,10 +27,22 @@ export interface ParseOk {
 export type ParseResult = ParseOk | ParseError;
 
 // ---------------------------------------------------------------------------
-// Tokeniser: splits on whitespace, respects "quoted strings"
+// Tokeniser: splits on whitespace, respects "quoted strings".
+//
+// Rules:
+//  - Quoted strings strip the surrounding quotes and unescape \" and \'.
+//  - key="quoted value" is returned as a single token "key=unquoted value".
+//  - An unclosed quote causes the tokeniser to include an error sentinel
+//    token \x00UNCLOSED so the parser can produce a clear error.
+//  - Empty tokens (after stripping) are discarded.
 // ---------------------------------------------------------------------------
 
-function tokenise(input: string): string[] {
+interface TokeniseResult {
+  tokens: string[];
+  error?: string;
+}
+
+function tokenise(input: string): TokeniseResult {
   const tokens: string[] = [];
   let i = 0;
   const src = input.trim();
@@ -42,51 +54,92 @@ function tokenise(input: string): string[] {
       continue;
     }
 
-    // Quoted string
+    // Quoted string (standalone)
     if (src[i] === '"' || src[i] === "'") {
       const quote = src[i];
       i++;
       let str = "";
-      while (i < src.length && src[i] !== quote) {
+      let closed = false;
+      while (i < src.length) {
         if (src[i] === "\\" && i + 1 < src.length) {
           str += src[i + 1];
           i += 2;
+        } else if (src[i] === quote) {
+          closed = true;
+          i++; // consume closing quote
+          break;
         } else {
           str += src[i];
           i++;
         }
       }
-      i++; // closing quote
+      if (!closed) {
+        return { tokens, error: "Unclosed quote in command." };
+      }
       tokens.push(str);
       continue;
     }
 
-    // Regular token
+    // Regular token (no leading quote)
+    // Stop early if we encounter a quote immediately after `=`,
+    // which signals a key="quoted value" pattern.
     let tok = "";
     while (i < src.length && !/\s/.test(src[i])) {
-      tok += src[i];
+      const ch = src[i];
+      // If we're inside a key= position and hit a quote, stop here
+      // so we can consume the quoted value as part of this token.
+      if ((ch === '"' || ch === "'") && tok.endsWith("=")) {
+        break;
+      }
+      tok += ch;
       i++;
     }
-    tokens.push(tok);
+
+    // Check for key="quoted value" pattern: tok ends with "=" and next char is a quote
+    const eqIdx = tok.indexOf("=");
+    if (
+      eqIdx > 0 &&
+      eqIdx === tok.length - 1 &&
+      i < src.length &&
+      (src[i] === '"' || src[i] === "'")
+    ) {
+      // The token is e.g. "label=" — consume the quoted value
+      const quote = src[i];
+      i++;
+      let val = "";
+      let closed = false;
+      while (i < src.length) {
+        if (src[i] === "\\" && i + 1 < src.length) {
+          val += src[i + 1];
+          i += 2;
+        } else if (src[i] === quote) {
+          closed = true;
+          i++;
+          break;
+        } else {
+          val += src[i];
+          i++;
+        }
+      }
+      if (!closed) {
+        return { tokens, error: "Unclosed quote in command." };
+      }
+      tokens.push(tok + val); // e.g. "label=Yes proceed"
+      continue;
+    }
+
+    if (tok.length > 0) {
+      tokens.push(tok);
+    }
   }
 
-  return tokens;
+  return { tokens };
 }
 
 // ---------------------------------------------------------------------------
 // Key=value pair extractor
+// Values are already unquoted by the tokeniser.
 // ---------------------------------------------------------------------------
-
-function extractKV(tokens: string[]): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const tok of tokens) {
-    const eq = tok.indexOf("=");
-    if (eq > 0) {
-      map.set(tok.slice(0, eq).toLowerCase(), tok.slice(eq + 1));
-    }
-  }
-  return map;
-}
 
 // ---------------------------------------------------------------------------
 // Valid block types and relationship types
@@ -122,7 +175,11 @@ function isRelType(s: string): s is Relationship["type"] {
 // ---------------------------------------------------------------------------
 
 export function parseCommand(input: string): ParseResult {
-  const tokens = tokenise(input);
+  const { tokens, error: tokenError } = tokenise(input);
+
+  if (tokenError) {
+    return { ok: false, message: tokenError };
+  }
 
   if (tokens.length === 0) {
     return { ok: false, message: "Empty command. Type 'help' for available commands." };
@@ -192,17 +249,28 @@ export function parseCommand(input: string): ParseResult {
   }
 
   // connect <sourceId> <targetId> [type=related] [label="…"]
+  // Note: label must be provided as label="text" or label=text (no bare positional arg).
   if (cmd === "connect") {
     const sourceId = tokens[1];
     const targetId = tokens[2];
     if (!sourceId || !targetId) {
       return {
         ok: false,
-        message: "Usage: connect <sourceId> <targetId> [type=related] [label=\"text\"]",
+        message: 'Usage: connect <sourceId> <targetId> [type=related] [label="text"]',
       };
     }
 
-    const kv = extractKV(tokens.slice(3));
+    const kv = new Map<string, string>();
+    for (const option of tokens.slice(3)) {
+      const eq = option.indexOf("=");
+      const key = option.slice(0, eq).toLowerCase();
+      const value = option.slice(eq + 1);
+      if (eq <= 0 || !["type", "label"].includes(key) || !value.trim()) {
+        return { ok: false, message: `Invalid option "${option}". Use type=<type> or label="text".` };
+      }
+      if (kv.has(key)) return { ok: false, message: `Duplicate option "${key}".` };
+      kv.set(key, value);
+    }
     const rawType = kv.get("type") ?? "related";
 
     if (!isRelType(rawType)) {
@@ -212,12 +280,7 @@ export function parseCommand(input: string): ParseResult {
       };
     }
 
-    // label may come from kv or as a bare quoted token at position 3
-    const kvLabel = kv.get("label");
-    // Bare token at position 3 that isn't a kv pair
-    const bareLabel =
-      tokens[3] && !tokens[3].includes("=") ? tokens[3] : undefined;
-    const label = kvLabel ?? bareLabel;
+    const label = kv.get("label");
 
     return {
       ok: true,

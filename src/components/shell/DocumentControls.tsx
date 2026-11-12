@@ -60,7 +60,7 @@ export function DocumentControls() {
           className="doc-controls__textarea"
         />
         <button
-          onClick={() => addContentBlock("paragraph", paragraph)}
+          onClick={() => { void addContentBlock("paragraph", paragraph).catch(() => {}); }}
           disabled={!isDocumentSaved || isSaving || !paragraph.trim()}
           className="doc-controls__btn"
         >
