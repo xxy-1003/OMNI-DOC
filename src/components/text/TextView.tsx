@@ -86,8 +86,8 @@ export function TextView() {
       if (window.document.visibilityState === "hidden") flushPendingEdits();
     };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      flushPendingEdits();
-      if (useDocumentStore.getState().isSaving) e.preventDefault();
+      const { failures } = flushPendingEdits();
+      if (failures.length > 0 || useDocumentStore.getState().isSaving) e.preventDefault();
     };
     window.document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -106,6 +106,17 @@ export function TextView() {
     const report = (error: unknown) => {
       setNotice(error instanceof Error ? error.message : "Unable to update the document.");
     };
+    // Commit every pending draft before a structural change. If any draft
+    // can't be committed, the action is aborted (the drafts stay registered
+    // and visible) and the problem is reported.
+    const flushed = (): boolean => {
+      const { failures } = flushPendingEdits();
+      if (failures.length === 0) return true;
+      report(failures[0]);
+      return false;
+    };
+    const current = (blockId: string) =>
+      store().document.blocks.find((b) => b.id === blockId) ?? null;
     const run = (promise: Promise<unknown>) => {
       promise.catch(report);
     };
@@ -142,52 +153,66 @@ export function TextView() {
       },
 
       splitText: (block, before, after) => {
-        flushPendingEdits();
+        if (!flushed()) return false;
         const index = indexOf(block.id);
-        if (index === -1) return;
-        if (before !== block.content) run(store().updateContentBlock(block.id, { content: before }));
+        if (index === -1) return false;
+        // Compare with the canonical content *after* the flush (which may have
+        // just committed this block's own draft), not the render-time props.
+        if (before !== current(block.id)?.content) {
+          run(store().updateContentBlock(block.id, { content: before }));
+        }
         // Enter in a heading continues with a paragraph; other text types
         // (paragraph, concept, process, decision) continue with the same type.
         const type = block.type === "heading" ? "paragraph" : block.type;
         const input: NewBlockInput = { id: crypto.randomUUID(), type, content: after };
         insert(index + 1, input);
         requestFocus(input.id!, "start");
+        return true;
       },
 
       insertParagraphAbove: (block) => {
-        flushPendingEdits();
+        if (!flushed()) return false;
         const index = indexOf(block.id);
-        if (index === -1) return;
+        if (index === -1) return false;
         insert(index, { id: crypto.randomUUID(), type: "paragraph", content: "" });
         requestFocus(block.id, "start");
+        return true;
       },
 
       backspaceEmpty: (block) => {
-        flushPendingEdits();
+        if (!flushed()) return false;
+        const fresh = current(block.id);
+        if (!fresh) return false;
         // Empty non-paragraph text block → becomes a paragraph (same ID).
-        if (block.type !== "paragraph") {
-          const result = convertBlock({ ...block, content: "" }, "paragraph");
-          if (result.ok) run(store().updateContentBlock(block.id, result.updates));
+        if (fresh.type !== "paragraph") {
+          const result = convertBlock({ ...fresh, content: "" }, "paragraph");
+          if (!result.ok) return false;
+          run(store().updateContentBlock(block.id, result.updates));
           requestFocus(block.id, "start");
-          return;
+          return true;
         }
         if (linkCount(block.id) > 0) {
           setNotice(
             "This block has Mind Map / Flowchart connections. Use the ✕ button to delete it."
           );
-          return;
+          return false;
         }
-        if (store().document.blocks.length <= 1) return;
+        if (store().document.blocks.length <= 1) return false;
         const target = editableNeighbor(block.id, -1) ?? editableNeighbor(block.id, 1);
         run(store().deleteContentBlock(block.id));
         if (target) requestFocus(target.id, "end");
+        return true;
       },
 
       mergeWithPrevious: (block, text) => {
+        const before = indexOf(block.id);
+        const candidate = before > 0 ? store().document.blocks[before - 1] : null;
+        if (!candidate || !isEditable(candidate) || linkCount(block.id) > 0) return false;
+        if (!flushed()) return false;
+        // Re-read after the flush so the previous block's latest content is used.
         const index = indexOf(block.id);
         const previous = index > 0 ? store().document.blocks[index - 1] : null;
-        if (!previous || !isEditable(previous) || linkCount(block.id) > 0) return false;
-        flushPendingEdits();
+        if (!previous || !isEditable(previous)) return false;
 
         if (typeof previous.content === "string") {
           const joinAt = previous.content.length;
@@ -208,9 +233,9 @@ export function TextView() {
       },
 
       exitList: (block, itemIndex, items) => {
-        flushPendingEdits();
+        if (!flushed()) return false;
         const index = indexOf(block.id);
-        if (index === -1) return;
+        if (index === -1) return false;
         const before = items.slice(0, itemIndex);
         const after = items.slice(itemIndex + 1);
         const paragraph: NewBlockInput = { id: crypto.randomUUID(), type: "paragraph", content: "" };
@@ -225,7 +250,7 @@ export function TextView() {
             })
           );
           requestFocus(block.id, "start");
-          return;
+          return true;
         }
 
         if (before.length === 0) {
@@ -247,10 +272,12 @@ export function TextView() {
           }
         }
         requestFocus(paragraph.id!, "start");
+        return true;
       },
 
       emptyListToParagraph: (block) => {
-        flushPendingEdits();
+        if (!flushed()) return false;
+        if (!current(block.id)) return false;
         run(
           store().updateContentBlock(block.id, {
             type: "paragraph",
@@ -259,6 +286,7 @@ export function TextView() {
           })
         );
         requestFocus(block.id, "start");
+        return true;
       },
 
       focusNeighbor: (block, direction) => {
@@ -267,7 +295,7 @@ export function TextView() {
       },
 
       move: (block, delta) => {
-        flushPendingEdits();
+        if (!flushed()) return;
         const index = indexOf(block.id);
         if (index === -1) return;
         const target = index + delta;
@@ -277,10 +305,10 @@ export function TextView() {
       },
 
       convert: (block, kind) => {
-        flushPendingEdits();
-        const current = store().document.blocks.find((b) => b.id === block.id);
-        if (!current) return;
-        const result = convertBlock(current, kind);
+        if (!flushed()) return;
+        const fresh = current(block.id);
+        if (!fresh) return;
+        const result = convertBlock(fresh, kind);
         if (!result.ok) {
           setNotice(result.reason);
           return;
@@ -290,7 +318,7 @@ export function TextView() {
       },
 
       remove: (block) => {
-        flushPendingEdits();
+        if (!flushed()) return;
         const links = linkCount(block.id);
         if (
           links > 0 &&
@@ -306,14 +334,16 @@ export function TextView() {
       },
 
       repairShape: (block) => {
-        flushPendingEdits();
-        const { content } = block;
-        if (block.type === "list" && typeof content === "string") {
+        if (!flushed()) return;
+        const fresh = current(block.id);
+        if (!fresh) return;
+        const { content } = fresh;
+        if (fresh.type === "list" && typeof content === "string") {
           const items = textToListItems(content);
           if (window.confirm(`Convert this text into ${items.length} list item(s), one per line?`)) {
             run(store().updateContentBlock(block.id, { content: items }));
           }
-        } else if (isTextBlockType(block.type) && Array.isArray(content)) {
+        } else if (isTextBlockType(fresh.type) && Array.isArray(content)) {
           if (window.confirm("Join these items into a single text block, one item per line?")) {
             run(store().updateContentBlock(block.id, { content: listItemsToText(content) }));
           }
@@ -329,7 +359,11 @@ export function TextView() {
 
   const addBlock = useCallback(
     (kind: TextBlockKind) => {
-      flushPendingEdits();
+      const { failures } = flushPendingEdits();
+      if (failures.length > 0) {
+        setNotice(failures[0] instanceof Error ? failures[0].message : "Unable to save pending edits.");
+        return;
+      }
       const blocks = store().document.blocks;
       const activeIndex = activeBlockId ? blocks.findIndex((b) => b.id === activeBlockId) : -1;
       const index = activeIndex === -1 ? blocks.length : activeIndex + 1;

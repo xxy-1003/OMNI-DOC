@@ -163,9 +163,9 @@ describe("draft commits and pending edits", () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
-  it("skips commits while loading and surfaces an error", () => {
+  it("refuses commits while loading: throws and surfaces the error", () => {
     useDocumentStore.setState({ isLoading: true });
-    expect(commitBlockContent("doc-1", "a", "x")).toBe("skipped");
+    expect(() => commitBlockContent("doc-1", "a", "x")).toThrow(/loading/);
     expect(state().error).toMatch(/loading/);
     expect(state().document.blocks[0].content).toBe("A");
   });
@@ -175,7 +175,7 @@ describe("draft commits and pending edits", () => {
     setPendingEdit("text:doc-1:b", () => commitBlockContent("doc-1", "b", ["draft"]));
     expect(hasPendingEdits()).toBe(true);
 
-    expect(flushPendingEdits()).toBe(2);
+    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [] });
 
     // Canonical document has both drafts immediately — no React needed.
     expect(state().document.blocks[0].content).toBe("draft A");
@@ -188,13 +188,17 @@ describe("draft commits and pending edits", () => {
     expect(lastSaved.blocks[1].content).toEqual(["draft"]);
   });
 
-  it("a failing flush does not prevent the others", () => {
+  it("a failing flush does not prevent the others, and the failed draft stays registered", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    setPendingEdit("bad", () => { throw new Error("boom"); });
+    const boom = new Error("boom");
+    setPendingEdit("bad", () => { throw boom; });
     setPendingEdit("good", () => commitBlockContent("doc-1", "a", "ok"));
-    expect(flushPendingEdits()).toBe(2);
+    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [boom] });
     expect(state().document.blocks[0].content).toBe("ok");
+    expect(hasPendingEdits()).toBe(true); // "bad" kept for retry
     expect(spy).toHaveBeenCalled();
+    clearPendingEdit("bad");
+    expect(hasPendingEdits()).toBe(false);
     spy.mockRestore();
   });
 
@@ -209,7 +213,7 @@ describe("draft commits and pending edits", () => {
 
     setPendingEdit("k", first);
     clearPendingEdit("k");
-    expect(flushPendingEdits()).toBe(0);
+    expect(flushPendingEdits().flushed).toBe(0);
     expect(first).not.toHaveBeenCalled();
   });
 

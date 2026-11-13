@@ -48,19 +48,49 @@ in Person 1's later commit `b73fd66`, so that file will merge cleanly when
 ## 3. Persistence of in-progress edits
 
 The Text view keeps the text being typed as a temporary draft in component
-state and commits it to the canonical store on blur, after 600 ms idle, or
+state and commits it to the canonical store **synchronously on blur** (blur
+fires before the click handler of whatever took focus), after 600 ms idle, or
 when flushed. `src/components/shared/pendingEdits.ts` holds "commit now"
-callbacks (not document state). `flushPendingEdits()` is called:
+callbacks (not document state). Pending drafts are flushed:
 
+- before the store reloads or replaces the document — `openDocument`,
+  `createDocument`, `generateAIDocument`, `editAIDocument`, `loadDocuments`
+  (sidebar open, Refresh List) — via the lifecycle hook below,
 - in `App.tsx` before switching view mode,
 - before every structural Text action (split, merge, move, convert, delete…),
 - on `visibilitychange` (hidden) and `beforeunload` (which also warns while a
-  save is in flight).
+  save is in flight or a draft could not be committed).
 
 Commits write synchronously into the store, so persistence is owned by the
 store's save queue and does not depend on React unmount. Stale drafts (other
 document opened, block deleted) are skipped; only drafts with unsaved typing
-are ever committed.
+are ever committed, and a committed draft is dropped immediately, so a block
+never displays (or later overwrites with) text older than the canonical
+content.
+
+### Lifecycle hook (store layer)
+
+`src/store/documentLifecycle.ts` has no imports. The store calls
+`runBeforeDocumentChange()` as the first statement of the five actions above —
+before `isLoading` changes and before the current document ID is captured for
+`drainQueue`. The component layer registers `flushPendingEditsOrThrow` there
+while `pendingEdits.ts` is evaluated (the module that owns the registry, so a
+draft can never exist without the hook being registered). Dependencies point
+downwards only: `components → store`, never `store → components`.
+
+Failure safety:
+
+- every pending draft is attempted; successful ones are committed;
+- a draft that can't be committed throws after setting the store's `error`
+  (existing SaveStatus mechanism), stays registered and stays visible;
+- if any draft or hook fails, the lifecycle action is aborted: `isLoading`
+  is not set, the current document stays open, nothing is fetched;
+- if a flushed draft's *save* fails, the existing `drainQueue` check aborts
+  the action and keeps the unsaved copy for Retry.
+
+The change to `documentStore.ts` is limited to: one import, a local
+`runLifecycleHooks()` helper, and one guard line at the start of each of the
+five actions.
 
 ## 4. Compatibility across views
 

@@ -7,16 +7,30 @@
  *
  * This registry is NOT document state. It only holds "commit my draft now"
  * callbacks so that code outside an editor (view switching, page unload,
- * opening another document) can force all drafts into the store first.
+ * document lifecycle actions) can force all drafts into the store first.
  *
- * Each flush callback must commit synchronously into the store: store
- * actions apply `set({ document })` before their first `await`, so once
- * `flushPendingEdits()` returns, every draft is part of the canonical
- * document and its persistence is owned by the store's save queue —
- * independent of whether the editor component is still mounted.
+ * Contract for flush callbacks:
+ * - commit synchronously into the store (store actions apply
+ *   `set({ document })` before their first `await`), so once a flush
+ *   succeeds the draft is part of the canonical document and its
+ *   persistence is owned by the store's save queue;
+ * - throw if the draft could NOT be committed (after surfacing the error
+ *   through the store's `error` field). A failed entry stays registered so
+ *   the draft is kept and can be retried.
  */
 
+import {
+  registerBeforeDocumentChange,
+} from "../../store/documentLifecycle";
+
 type FlushFn = () => void;
+
+export type FlushResult = {
+  /** Number of drafts attempted. */
+  flushed: number;
+  /** Errors from drafts that could not be committed (they stay registered). */
+  failures: unknown[];
+};
 
 const pending = new Map<string, FlushFn>();
 
@@ -35,26 +49,67 @@ export function hasPendingEdits(): boolean {
 }
 
 /**
- * Commit every pending draft into the store. Errors from individual flushes
- * are collected so one failing editor cannot block the others.
- * Returns the number of drafts flushed.
+ * Try to commit every pending draft into the store. Every draft is attempted
+ * even if another fails; successful entries are removed, failed entries are
+ * kept (their drafts remain available). Does not throw — callers must check
+ * `failures`.
  */
-export function flushPendingEdits(): number {
+export function flushPendingEdits(): FlushResult {
   const entries = [...pending.entries()];
-  pending.clear();
-  const errors: unknown[] = [];
+  const failures: unknown[] = [];
 
-  for (const [, flush] of entries) {
+  for (const [key, flush] of entries) {
     try {
       flush();
+      if (pending.get(key) === flush) pending.delete(key);
     } catch (error) {
-      errors.push(error);
+      failures.push(error);
     }
   }
 
-  if (errors.length > 0) {
-    console.error("Failed to flush pending edits:", errors);
+  if (failures.length > 0) {
+    console.error("Some pending edits could not be committed:", failures);
   }
 
-  return entries.length;
+  return { flushed: entries.length, failures };
+}
+
+export class PendingEditsError extends Error {
+  readonly failures: unknown[];
+
+  constructor(failures: unknown[]) {
+    const first = failures[0];
+    super(
+      first instanceof Error && first.message
+        ? first.message
+        : "Some edits could not be saved. The current document was kept open."
+    );
+    this.name = "PendingEditsError";
+    this.failures = failures;
+  }
+}
+
+/** Like flushPendingEdits, but throws PendingEditsError if any draft failed. */
+export function flushPendingEditsOrThrow(): void {
+  const { failures } = flushPendingEdits();
+  if (failures.length > 0) throw new PendingEditsError(failures);
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle registration
+//
+// Registered during evaluation of THIS module — the module that owns the
+// registry. A pending edit can only be created via setPendingEdit(), which
+// requires this module to have been evaluated first, so whenever a draft
+// exists the hook is guaranteed to be registered; this does not depend on the
+// order in which other modules import each other. (The app's static import
+// graph — App → TextView → pendingEdits — also evaluates it before React
+// renders, i.e. before any lifecycle action can run.)
+// ---------------------------------------------------------------------------
+
+const unregisterLifecycleHook = registerBeforeDocumentChange(flushPendingEditsOrThrow);
+
+if (import.meta.hot) {
+  // Avoid stale duplicate hooks when Vite hot-reloads this module.
+  import.meta.hot.dispose(() => unregisterLifecycleHook());
 }

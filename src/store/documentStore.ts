@@ -36,6 +36,8 @@ import {
   editAIDocument,
 } from "../services/api";
 
+import { runBeforeDocumentChange } from "./documentLifecycle";
+
 // ---------------------------------------------------------------------------
 // Store interface
 // ---------------------------------------------------------------------------
@@ -179,6 +181,25 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     if (get().isLoading) throw new Error("Wait for the document to finish loading.");
   };
 
+  // Run lifecycle hooks (e.g. editors committing in-progress drafts) before
+  // the current document is reloaded or replaced. If any hook fails, the
+  // action is aborted: loading state is untouched, the current document stays
+  // open, and the error is surfaced through the store's `error` field.
+  const runLifecycleHooks = (): boolean => {
+    try {
+      runBeforeDocumentChange();
+      return true;
+    } catch (error) {
+      set({
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unable to save pending edits.",
+      });
+      return false;
+    }
+  };
+
   return {
     document: createEmptyDocument(),
     documents: [],
@@ -189,6 +210,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     // --- AI ---
 
     generateAIDocument: async (prompt) => {
+      if (!runLifecycleHooks()) return;
       set({ isLoading: true, error: null });
 
       try {
@@ -217,6 +239,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     editAIDocument: async (instruction) => {
+      if (!runLifecycleHooks()) return;
       const currentDocument = get().document;
 
       if (!currentDocument.id) {
@@ -254,6 +277,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     // --- Document lifecycle ---
 
     createDocument: async (title = "Untitled document") => {
+      if (!runLifecycleHooks()) return;
       set({ isLoading: true, error: null });
 
       try {
@@ -280,6 +304,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     loadDocuments: async () => {
+      if (!runLifecycleHooks()) return;
       set({ isLoading: true, error: null });
 
       try {
@@ -297,6 +322,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     },
 
     openDocument: async (id) => {
+      if (!runLifecycleHooks()) return;
       set({ isLoading: true, error: null });
 
       try {

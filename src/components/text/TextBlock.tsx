@@ -41,12 +41,15 @@ export type Formatter = (marker: InlineMarker) => void;
 export interface TextBlockActions {
   activate: (blockId: string) => void;
   deactivate: (blockId: string) => void;
-  splitText: (block: ContentBlock, before: string, after: string) => void;
-  insertParagraphAbove: (block: ContentBlock) => void;
-  backspaceEmpty: (block: ContentBlock) => void;
+  // Structural actions return true if they changed the document. The block
+  // resets its draft only on success, so an aborted action (e.g. a pending
+  // edit elsewhere could not be committed) never discards typed text.
+  splitText: (block: ContentBlock, before: string, after: string) => boolean;
+  insertParagraphAbove: (block: ContentBlock) => boolean;
+  backspaceEmpty: (block: ContentBlock) => boolean;
   mergeWithPrevious: (block: ContentBlock, text: string) => boolean;
-  exitList: (block: ContentBlock, itemIndex: number, items: string[]) => void;
-  emptyListToParagraph: (block: ContentBlock) => void;
+  exitList: (block: ContentBlock, itemIndex: number, items: string[]) => boolean;
+  emptyListToParagraph: (block: ContentBlock) => boolean;
   focusNeighbor: (block: ContentBlock, direction: -1 | 1) => void;
   move: (block: ContentBlock, delta: -1 | 1) => void;
   convert: (block: ContentBlock, kind: TextBlockKind) => void;
@@ -264,7 +267,6 @@ function TextContentEditor({
 
     if (e.altKey && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
-      commit();
       actions.move(block, e.key === "ArrowUp" ? -1 : 1);
       return;
     }
@@ -275,22 +277,19 @@ function TextContentEditor({
       e.preventDefault();
       if (readOnly || e.shiftKey) return;
       if (collapsedAtStart && text.length > 0) {
-        commit();
         actions.insertParagraphAbove(block);
         return;
       }
       const before = text.slice(0, start);
       const after = text.slice(end);
-      reset();
-      actions.splitText(block, before, after);
+      if (actions.splitText(block, before, after)) reset();
       return;
     }
 
     if (e.key === "Backspace" && collapsedAtStart && !readOnly) {
       if (text === "") {
         e.preventDefault();
-        reset();
-        actions.backspaceEmpty(block);
+        if (actions.backspaceEmpty(block)) reset();
         return;
       }
       if (actions.mergeWithPrevious(block, text)) {
@@ -348,12 +347,15 @@ function TextContentEditor({
         aria-label={placeholderFor(block)}
         onChange={(e) => update(isHeading ? e.target.value.replace(/\n/g, " ") : e.target.value)}
         onKeyDown={onKeyDown}
-        onBlur={(e) =>
+        onBlur={(e) => {
+          // Commit synchronously: blur fires before the click handler of
+          // whatever took focus. Only the UI cleanup is deferred.
+          commit();
           deferBlur(e, () => {
             release();
             actions.deactivate(block.id);
-          })
-        }
+          });
+        }}
       />
     </div>
   );
@@ -462,7 +464,6 @@ function ListContentEditor({
 
     if (e.altKey && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
-      commit();
       actions.move(block, e.key === "ArrowUp" ? -1 : 1);
       return;
     }
@@ -472,8 +473,7 @@ function ListContentEditor({
       if (readOnly) return;
       if (text === "") {
         // Enter on an empty item exits the list.
-        reset();
-        actions.exitList(block, i, items);
+        if (actions.exitList(block, i, items)) reset();
         return;
       }
       const nextItems = [...items];
@@ -487,8 +487,7 @@ function ListContentEditor({
       if (text === "") {
         e.preventDefault();
         if (items.length === 1) {
-          reset();
-          actions.emptyListToParagraph(block);
+          if (actions.emptyListToParagraph(block)) reset();
           return;
         }
         const nextItems = items.filter((_, idx) => idx !== i);
@@ -561,12 +560,15 @@ function ListContentEditor({
               update(nextItems);
             }}
             onKeyDown={(e) => onKeyDown(e, i)}
-            onBlur={(e) =>
+            onBlur={(e) => {
+              // Commit synchronously (see TextContentEditor); moving between
+              // items of the same list only commits, it doesn't end editing.
+              commit();
               deferBlur(e, () => {
                 release();
                 actions.deactivate(block.id);
-              })
-            }
+              });
+            }}
           />
         </li>
       ))}
