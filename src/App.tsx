@@ -3,23 +3,15 @@ import "./omni.css";
 
 import { useDocumentStore } from "./store/documentStore";
 import { AppShell, type AppMode } from "./components/shell/AppShell";
-import { DocumentControls } from "./components/shell/DocumentControls";
 import { MindMapView } from "./components/mindmap/MindMapView";
 import { FlowchartView } from "./components/flowchart/FlowchartView";
 import { ReplView } from "./components/repl/ReplView";
+import { TextView } from "./components/text/TextView";
+import { flushPendingEdits } from "./components/shared/pendingEdits";
 
 // ---------------------------------------------------------------------------
-// Placeholder panels — slots for Person 2 to drop in Text and Grid views
+// Placeholder panel — slot for Person 2's Grid view
 // ---------------------------------------------------------------------------
-
-function TextViewPlaceholder() {
-  return (
-    <div className="view-placeholder">
-      <h2>Text View</h2>
-      <p>Person 2's text editor will appear here.</p>
-    </div>
-  );
-}
 
 function GridViewPlaceholder() {
   return (
@@ -42,10 +34,17 @@ function App() {
     loadDocuments();
   }, [loadDocuments]);
 
+  // Commit any in-progress editor drafts into the canonical document before
+  // the current view unmounts, so switching views never loses changes.
+  const handleModeChange = (next: AppMode) => {
+    flushPendingEdits();
+    setMode(next);
+  };
+
   const renderMode = () => {
     switch (mode) {
       case "text":
-        return <TextViewPlaceholder />;
+        return <TextView />;
       case "grid":
         return <GridViewPlaceholder />;
       case "mindmap":
@@ -55,17 +54,15 @@ function App() {
       case "repl":
         return <ReplView />;
       default:
-        return <TextViewPlaceholder />;
+        return <TextView />;
     }
   };
 
   return (
-    <AppShell mode={mode} onModeChange={setMode}>
-      {/* Document controls are shown only in the text mode slot
-          and also accessible via a floating panel in other modes.
-          Keeping them in the "text" placeholder until Person 2
-          replaces that panel. */}
-      {mode === "text" ? <DocumentControls /> : renderMode()}
+    <AppShell mode={mode} onModeChange={handleModeChange}>
+      {/* Document controls are available inside the Text view (always shown
+          when no saved document is open, otherwise via a toggle). */}
+      {renderMode()}
     </AppShell>
   );
 }

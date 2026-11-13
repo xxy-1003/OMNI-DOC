@@ -96,6 +96,78 @@ export function deleteBlock(
   return OmniDocumentSchema.parse(updatedDocument);
 }
 
+// --- Ordered block operations (Person 2 — Text / Grid editors) ---
+
+export type NewBlockInput = {
+  // Callers may pre-generate the ID so the UI can focus the new block
+  // immediately; it must not collide with an existing block ID.
+  id?: string;
+  type: BlockType;
+  content: ContentBlock["content"];
+  level?: ContentBlock["level"];
+  ordered?: ContentBlock["ordered"];
+};
+
+// Insert a new block at a specific position (index is clamped to the valid
+// range). Returns the new block ID alongside the updated document.
+export function insertBlockAt(
+  document: OmniDocument,
+  index: number,
+  input: NewBlockInput
+): { document: OmniDocument; blockId: string } {
+  const id = input.id ?? crypto.randomUUID();
+
+  if (document.blocks.some((block) => block.id === id)) {
+    throw new Error(`A block with ID "${id}" already exists.`);
+  }
+
+  const newBlock: ContentBlock = {
+    id,
+    type: input.type,
+    content: input.content,
+    ...(input.level !== undefined ? { level: input.level } : {}),
+    ...(input.ordered !== undefined ? { ordered: input.ordered } : {}),
+  };
+
+  const position = clampIndex(index, document.blocks.length);
+  const blocks = [...document.blocks];
+  blocks.splice(position, 0, newBlock);
+
+  const updatedDocument = OmniDocumentSchema.parse(
+    updateTimestamp({ ...document, blocks })
+  );
+
+  return { document: updatedDocument, blockId: id };
+}
+
+// Move an existing block to a new position. The block object (ID, content,
+// relationships, view positions) is untouched; only the order changes.
+export function moveBlock(
+  document: OmniDocument,
+  blockId: string,
+  toIndex: number
+): OmniDocument {
+  const fromIndex = document.blocks.findIndex((block) => block.id === blockId);
+
+  if (fromIndex === -1) {
+    throw new Error(`Block "${blockId}" was not found.`);
+  }
+
+  const target = clampIndex(toIndex, document.blocks.length - 1);
+  if (target === fromIndex) return document;
+
+  const blocks = [...document.blocks];
+  const [moved] = blocks.splice(fromIndex, 1);
+  blocks.splice(target, 0, moved);
+
+  return OmniDocumentSchema.parse(updateTimestamp({ ...document, blocks }));
+}
+
+function clampIndex(index: number, max: number): number {
+  if (!Number.isFinite(index)) return max;
+  return Math.min(Math.max(Math.trunc(index), 0), Math.max(max, 0));
+}
+
 // Update the document title
 export function updateDocumentTitle(
   document: OmniDocument,

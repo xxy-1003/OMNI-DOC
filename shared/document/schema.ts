@@ -20,6 +20,12 @@ const ContentBlockSchema = z.object({
     z.array(z.string()),
     z.record(z.string(), z.unknown()),
   ]),
+
+  // Optional presentation hints (Person 2 — Text editor). Both are optional,
+  // so documents created before these fields existed remain valid.
+  // heading: 1 | 2 | 3 (absent = 1). list: true = numbered (absent = bulleted).
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  ordered: z.boolean().optional(),
 });
 
 // Relationship between content blocks

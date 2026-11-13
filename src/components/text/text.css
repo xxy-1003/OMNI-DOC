@@ -1,0 +1,324 @@
+/* =========================================================
+   Text view (Person 2)
+   Uses the colour tokens and shared classes from omni.css
+   (.btn, .graph-toolbar, .graph-hint, .graph-error, .view-empty).
+   ========================================================= */
+
+.text-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* index.css (Vite starter) centres #root text; documents read left-aligned. */
+  text-align: left;
+}
+
+.text-toolbar__spacer {
+  flex: 1;
+}
+
+.text-format--bold { font-weight: 700; }
+.text-format--italic { font-style: italic; }
+.text-format--code { font-family: ui-monospace, Consolas, monospace; }
+
+.text-scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.text-controls-panel {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.text-page {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 24px 24px 48px 24px;
+  flex: 1;
+}
+
+.text-footer {
+  position: sticky;
+  bottom: 0;
+}
+
+/* ----- Empty state ----------------------------------------- */
+
+.text-empty {
+  padding: 48px 0;
+  height: auto;
+}
+
+.text-empty__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ----- Blocks ---------------------------------------------- */
+
+.text-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin: 2px 0;
+  border: 1px solid transparent;
+}
+
+.text-block:hover,
+.text-block:focus-within {
+  background: var(--color-surface);
+}
+
+.text-block--active {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+/* Controls float over the block's top-right corner so showing / hiding them
+   never shifts the layout (a shift can make clicks land on the wrong block). */
+.text-block__controls {
+  position: absolute;
+  top: -14px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s;
+}
+
+.text-block:hover .text-block__controls,
+.text-block:focus-within .text-block__controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Keep the first block's controls inside the scroll area. */
+.text-page > .text-block:first-child {
+  margin-top: 14px;
+}
+
+.text-block__controls .btn--sm {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+
+.text-block__kind {
+  font-size: 12px;
+  padding: 1px 4px;
+}
+
+.text-block__delete:hover:not(:disabled) {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.text-icon {
+  display: block;
+}
+
+.text-block__links {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-left: 4px;
+}
+
+.text-block__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.text-block__badge {
+  flex-shrink: 0;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.text-block__badge--concept  { color: var(--node-concept); }
+.text-block__badge--process  { color: var(--node-process); }
+.text-block__badge--decision { color: var(--node-decision); }
+
+/* Display and edit modes share typography so switching doesn't jump. */
+.text-block__display,
+.text-block__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--color-text);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text-block__display {
+  cursor: text;
+  outline: none;
+  min-height: 1.6em;
+}
+
+.text-block__input {
+  display: block;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+}
+
+.text-block__input::placeholder,
+.text-placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+.text-paragraph { font-size: 15px; }
+
+.text-heading {
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.text-heading--h1 { font-size: 28px; margin-top: 12px; }
+.text-heading--h2 { font-size: 22px; margin-top: 8px; }
+.text-heading--h3 { font-size: 18px; margin-top: 4px; }
+
+.text-block__display code {
+  /* Override the global `code` rule from index.css, which follows the OS
+     colour scheme and is unreadable on OMNI's dark surfaces. */
+  display: inline;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: inherit;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+/* ----- Lists ----------------------------------------------- */
+
+.text-list {
+  margin: 0;
+  padding: 2px 0 2px 24px;
+  font-size: 15px;
+}
+
+.text-list li {
+  padding: 1px 0;
+  line-height: 1.6;
+}
+
+.text-list li::marker {
+  color: var(--node-list);
+}
+
+.text-list__input {
+  padding: 0;
+}
+
+/* ----- Structured / read-only blocks ----------------------- */
+
+.text-structured {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--node-table);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.text-structured--warn {
+  border-color: var(--color-warn);
+}
+
+.text-structured__label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.text-structured__scroll {
+  overflow-x: auto;
+}
+
+.text-structured__more {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.text-structured__raw {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  font-size: 12px;
+  background: var(--color-surface-2);
+  padding: 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.text-structured .btn {
+  align-self: flex-start;
+}
+
+.text-table-preview {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.text-table-preview th,
+.text-table-preview td {
+  border: 1px solid var(--color-border);
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.text-table-preview th {
+  background: var(--color-surface-2);
+}
+
+/* ----- Responsive ------------------------------------------ */
+
+@media (max-width: 640px) {
+  .text-footer {
+    display: none;
+  }
+
+  .text-page {
+    padding: 12px 8px 32px;
+  }
+
+  .text-heading--h1 { font-size: 22px; }
+  .text-heading--h2 { font-size: 19px; }
+  .text-heading--h3 { font-size: 16px; }
+}

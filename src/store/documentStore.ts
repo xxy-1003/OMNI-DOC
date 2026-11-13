@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type {
+  NewBlockInput,
   OmniDocument,
   BlockType,
   ContentBlock,
@@ -13,6 +14,8 @@ import {
   addBlock,
   updateBlock,
   deleteBlock,
+  insertBlockAt,
+  moveBlock,
   updateDocumentTitle,
   addRelationship,
   updateRelationship,
@@ -62,6 +65,14 @@ interface DocumentState {
   ) => Promise<void>;
 
   deleteContentBlock: (blockId: string) => Promise<void>;
+
+  // Insert a block at a position. The document is updated synchronously;
+  // the returned promise resolves with the block ID once it has been saved.
+  insertContentBlock: (index: number, input: NewBlockInput) => Promise<string>;
+
+  // Move a block to a new position (reordering only; IDs are preserved).
+  moveContentBlock: (blockId: string, toIndex: number) => Promise<void>;
+
   updateTitle: (title: string) => Promise<void>;
 
   // --- Relationship operations ---
@@ -327,6 +338,23 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     deleteContentBlock: async (blockId) => {
       assertEditable();
       const updatedDocument = deleteBlock(get().document, blockId);
+      set({ document: updatedDocument });
+      await persistDocument(updatedDocument);
+    },
+
+    insertContentBlock: async (index, input) => {
+      assertEditable();
+      const result = insertBlockAt(get().document, index, input);
+      set({ document: result.document });
+      await persistDocument(result.document);
+      return result.blockId;
+    },
+
+    moveContentBlock: async (blockId, toIndex) => {
+      assertEditable();
+      const current = get().document;
+      const updatedDocument = moveBlock(current, blockId, toIndex);
+      if (updatedDocument === current) return;
       set({ document: updatedDocument });
       await persistDocument(updatedDocument);
     },
