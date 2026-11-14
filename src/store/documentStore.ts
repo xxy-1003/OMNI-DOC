@@ -181,6 +181,16 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
     if (get().isLoading) throw new Error("Wait for the document to finish loading.");
   };
 
+  // Error to show when an action starts: keep the message only if the current
+  // document has a genuine failed save that is still unsaved (so the status
+  // can't switch to "Saved" while edits are unsaved); otherwise clear it.
+  const failedSaveError = (): string | null => {
+    const id = get().document.id;
+    if (!unsaved.has(id) || !failures.has(id)) return null;
+    const failure = failures.get(id);
+    return failure instanceof Error && failure.message ? failure.message : "Unable to save document.";
+  };
+
   // Run lifecycle hooks (e.g. editors committing in-progress drafts) before
   // the current document is reloaded or replaced. If any hook fails, the
   // action is aborted: loading state is untouched, the current document stays
@@ -211,7 +221,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
 
     generateAIDocument: async (prompt) => {
       if (!runLifecycleHooks()) return;
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: failedSaveError() });
 
       try {
         await drainQueue(get().document.id);
@@ -247,7 +257,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
         return;
       }
 
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: failedSaveError() });
 
       try {
         await drainQueue(currentDocument.id);
@@ -278,7 +288,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
 
     createDocument: async (title = "Untitled document") => {
       if (!runLifecycleHooks()) return;
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: failedSaveError() });
 
       try {
         await drainQueue(get().document.id);
@@ -305,7 +315,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
 
     loadDocuments: async () => {
       if (!runLifecycleHooks()) return;
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: failedSaveError() });
 
       try {
         const documents = await getAllDocuments();
@@ -323,7 +333,7 @@ export const useDocumentStore = create<DocumentState>((set, get) => {
 
     openDocument: async (id) => {
       if (!runLifecycleHooks()) return;
-      set({ isLoading: true, error: null });
+      set({ isLoading: true, error: failedSaveError() });
 
       try {
         await drainQueue(get().document.id);
