@@ -2,7 +2,6 @@
 import { Router } from "express";
 import {
   mkdir,
-  writeFile,
   readFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -13,6 +12,7 @@ import {
 } from "../services/ai";
 
 import { OmniDocumentSchema } from "../../../shared/document";
+import { writeJsonAtomic } from "../writeJsonAtomic";
 
 const router = Router();
 
@@ -47,11 +47,7 @@ router.post("/generate", async (req, res) => {
 
     await mkdir(STORAGE_DIR, { recursive: true });
 
-    await writeFile(
-      path.join(STORAGE_DIR, `${document.id}.json`),
-      JSON.stringify(document, null, 2),
-      "utf-8"
-    );
+    await writeJsonAtomic(path.join(STORAGE_DIR, `${document.id}.json`), document);
 
     res.status(201).json({
       success: true,
@@ -115,11 +111,7 @@ router.post("/edit", async (req, res) => {
       instruction.trim()
     );
 
-    await writeFile(
-      filePath,
-      JSON.stringify(updatedDocument, null, 2),
-      "utf-8"
-    );
+    await writeJsonAtomic(filePath, updatedDocument);
 
     res.json({
       success: true,

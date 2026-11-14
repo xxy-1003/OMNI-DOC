@@ -2,8 +2,9 @@
 import express from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, readdir, unlink } from "node:fs/promises"; import path from "node:path";
+import { mkdir, readFile, readdir, unlink } from "node:fs/promises"; import path from "node:path";
 import aiRouter from "./routes/ai";
+import { writeJsonAtomic } from "./writeJsonAtomic";
 
 import { OmniDocumentSchema } from "../../shared/document";
 
@@ -70,11 +71,7 @@ app.post("/api/documents", async (req, res) => {
 
     await ensureStorage();
 
-    await writeFile(
-      getDocumentPath(document.id),
-      JSON.stringify(document, null, 2),
-      "utf-8"
-    );
+    await writeJsonAtomic(getDocumentPath(document.id), document);
 
     res.status(201).json({
       success: true,
@@ -197,11 +194,7 @@ app.put("/api/documents/:id", async (req, res) => {
       updatedAt: new Date().toISOString(),
     });
 
-    await writeFile(
-      getDocumentPath(id),
-      JSON.stringify(document, null, 2),
-      "utf-8"
-    );
+    await writeJsonAtomic(getDocumentPath(id), document);
 
     res.json({
       success: true,
