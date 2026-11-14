@@ -175,7 +175,7 @@ describe("draft commits and pending edits", () => {
     setPendingEdit("text:doc-1:b", () => commitBlockContent("doc-1", "b", ["draft"]));
     expect(hasPendingEdits()).toBe(true);
 
-    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [] });
+    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [], failedKeys: [] });
 
     // Canonical document has both drafts immediately — no React needed.
     expect(state().document.blocks[0].content).toBe("draft A");
@@ -193,7 +193,7 @@ describe("draft commits and pending edits", () => {
     const boom = new Error("boom");
     setPendingEdit("bad", () => { throw boom; });
     setPendingEdit("good", () => commitBlockContent("doc-1", "a", "ok"));
-    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [boom] });
+    expect(flushPendingEdits()).toEqual({ flushed: 2, failures: [boom], failedKeys: ["bad"] });
     expect(state().document.blocks[0].content).toBe("ok");
     expect(hasPendingEdits()).toBe(true); // "bad" kept for retry
     expect(spy).toHaveBeenCalled();
@@ -202,19 +202,21 @@ describe("draft commits and pending edits", () => {
     spy.mockRestore();
   });
 
-  it("re-registering a key replaces the callback; clearing removes it", () => {
+  it("re-registering a key commits the older draft first (never dropped); clearing removes it", () => {
     const first = vi.fn();
     const second = vi.fn();
     setPendingEdit("k", first);
     setPendingEdit("k", second);
+    expect(first).toHaveBeenCalledTimes(1); // committed, not silently replaced
     flushPendingEdits();
-    expect(first).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(1);
     expect(second).toHaveBeenCalledTimes(1);
 
-    setPendingEdit("k", first);
+    const third = vi.fn();
+    setPendingEdit("k", third);
     clearPendingEdit("k");
     expect(flushPendingEdits().flushed).toBe(0);
-    expect(first).not.toHaveBeenCalled();
+    expect(third).not.toHaveBeenCalled();
   });
 
   it("a committed draft survives a failed save (retryable from the store)", async () => {

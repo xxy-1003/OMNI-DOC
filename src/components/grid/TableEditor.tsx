@@ -101,6 +101,7 @@ export function TableEditor({
         value={editing.value}
         label={pos.row === -1 ? `Column ${pos.column + 1} header` : `Row ${pos.row + 1}, ${table.columns[pos.column] || `column ${pos.column + 1}`}`}
         singleLine={pos.row === -1}
+        readOnly={readOnly}
         onChange={onEditChange}
         onCommit={(move) => onCommit(move, pos)}
         onCancel={() => onCancel(pos)}

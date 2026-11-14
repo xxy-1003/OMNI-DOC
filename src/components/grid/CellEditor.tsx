@@ -7,6 +7,8 @@ interface CellEditorProps {
   label: string;
   /** Headings and table headers: Enter always commits, line breaks removed. */
   singleLine?: boolean;
+  /** While a document is loading the draft is kept but can't be changed. */
+  readOnly?: boolean;
   onChange: (value: string) => void;
   /** Commit the draft; returns false if it was rejected (draft kept). */
   onCommit: (move: CommitMove) => void;
@@ -24,6 +26,7 @@ export function CellEditor({
   value,
   label,
   singleLine = false,
+  readOnly = false,
   onChange,
   onCommit,
   onCancel,
@@ -69,6 +72,7 @@ export function CellEditor({
       className="grid-cell-editor"
       value={value}
       rows={1}
+      readOnly={readOnly}
       aria-label={label}
       onChange={(e) => onChange(singleLine ? e.target.value.replace(/\r?\n/g, " ") : e.target.value)}
       onKeyDown={onKeyDown}

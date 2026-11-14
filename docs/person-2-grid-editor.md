@@ -65,6 +65,36 @@ The Text view's table preview uses the same `isCanonicalTable`.
 - Row/column and block operations commit pending drafts first and abort if
   any is rejected.
 - Enter / Tab / leaving the cell commits; Escape discards.
+- A Grid edit is also rejected if the value it started from was changed by
+  something else in the meantime (compare-before-write), so an old draft can
+  never be saved over newer content of the same block or cell.
+
+### Rejected drafts (recovery)
+
+- While a document is loading, the cell editor is read-only (the draft stays
+  visible), matching the Text view.
+- A rejected draft stays in the editor with the reason shown in the Grid
+  banner (also for rejections triggered from outside, e.g. a view switch).
+  Retry: Enter / Tab / leave the cell. Discard: Escape.
+- Switching views is blocked while a rejected draft is on screen
+  (`prepareViewSwitch` in `App.tsx`), so a draft is never hidden.
+- The pending-edit registry never replaces a draft silently: an older draft
+  under the same key is committed first; if that fails it is kept under its
+  own key and retried on every flush. Such a draft is no longer on screen, so
+  on the next view switch the user is asked to discard it explicitly or stay.
+- Every rejected draft also blocks document lifecycle actions (open, create,
+  AI, list refresh) until it is committed or discarded.
+
+### Overwrite risks that remain
+
+- **Another browser tab (or another person):** not solved. Each tab has its
+  own copy of the document and the server saves whole documents, so the last
+  save wins and can overwrite newer content from another tab.
+- **Text view drafts** commit the whole block text without a
+  compare-before-write check. In one tab this can't overwrite newer content
+  from another view (only one view is mounted, and view switches and
+  lifecycle actions commit or block on drafts first), but the check exists
+  only in the Grid.
 
 ## 4. Keyboard
 

@@ -9,8 +9,9 @@
  *
  * Results follow commitBlockContent: "committed" | "unchanged" | "skipped"
  * (block or document gone → the draft no longer applies). A draft that would
- * land in the wrong place is rejected (rejectDraft: store error + throw), so
- * the caller keeps it.
+ * land in the wrong place, or whose starting value has since been changed by
+ * something else, is rejected (rejectDraft: store error + throw), so the
+ * caller keeps it and nothing newer is overwritten.
  */
 import type { ContentBlock } from "../../core/document";
 import {
@@ -74,9 +75,15 @@ export function commitGridEdit(
   if (!block) return "skipped";
 
   if (target.kind === "block") {
-    if (blockEditText(block) === null) {
+    const current = blockEditText(block);
+    if (current === null) {
       rejectDraft(
         "This block changed and its content can no longer be edited here. Your text was kept — press Escape to discard it."
+      );
+    }
+    if (current !== original) {
+      rejectDraft(
+        "This block was changed elsewhere while you were editing, so your edit wasn't saved over the newer content. Your text was kept — press Escape to discard it."
       );
     }
     return commitBlockContent(documentId, block.id, parseBlockEditText(block, value));
@@ -92,6 +99,13 @@ export function commitGridEdit(
   // moved, so refuse rather than write into the wrong cell.
   if (table.rows.length !== target.rows || table.columns.length !== target.columns) {
     rejectDraft("The table's rows or columns changed while you were editing. Your edit was kept — press Escape to discard it.");
+  }
+
+  const current = target.kind === "header" ? table.columns[target.column] : table.rows[target.row]?.[target.column];
+  if (current !== original) {
+    rejectDraft(
+      "This cell was changed elsewhere while you were editing, so your edit wasn't saved over the newer value. Your text was kept — press Escape to discard it."
+    );
   }
 
   const next =

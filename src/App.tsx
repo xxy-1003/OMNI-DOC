@@ -8,7 +8,7 @@ import { FlowchartView } from "./components/flowchart/FlowchartView";
 import { ReplView } from "./components/repl/ReplView";
 import { TextView } from "./components/text/TextView";
 import { GridView } from "./components/grid/GridView";
-import { flushPendingEdits } from "./components/shared/pendingEdits";
+import { prepareViewSwitch } from "./components/shared/viewSwitch";
 
 // ---------------------------------------------------------------------------
 // App
@@ -23,10 +23,10 @@ function App() {
   }, [loadDocuments]);
 
   // Commit any in-progress editor drafts into the canonical document before
-  // the current view unmounts, so switching views never loses changes.
+  // the current view unmounts. If a draft can't be committed, stay in the
+  // current view so it remains visible and can be retried or discarded.
   const handleModeChange = (next: AppMode) => {
-    flushPendingEdits();
-    setMode(next);
+    if (prepareViewSwitch()) setMode(next);
   };
 
   const renderMode = () => {

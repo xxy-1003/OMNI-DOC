@@ -151,6 +151,18 @@ export function GridView() {
     }
   }, [commitOrThrow]);
 
+  // Registered in the shared pending-edit registry. Flushes started outside
+  // the Grid (view switch, document lifecycle, tab hide) also show why the
+  // draft was rejected here, next to the draft that is still on screen.
+  const flushForRegistry = useCallback(() => {
+    try {
+      commitOrThrow();
+    } catch (error) {
+      setNotice(errorMessage(error, "Your edit could not be saved."));
+      throw error;
+    }
+  }, [commitOrThrow]);
+
   const cancelEdit = useCallback(() => {
     const current = editRef.current;
     if (current) clearPendingEdit(pendingKey(current.documentId));
@@ -173,11 +185,11 @@ export function GridView() {
       const next: ActiveEdit = { documentId: document.id, target, original, value: original };
       editRef.current = next;
       setEdit(next);
-      setPendingEdit(pendingKey(document.id), commitOrThrow);
+      setPendingEdit(pendingKey(document.id), flushForRegistry);
       setNotice(null);
       return true;
     },
-    [commitEdit, commitOrThrow, document.id, readOnly]
+    [commitEdit, flushForRegistry, document.id, readOnly]
   );
 
   const changeEdit = useCallback((value: string) => {
@@ -474,6 +486,7 @@ export function GridView() {
           value={editing.value}
           label={`${blockTypeLabel(block.type)} content${kind === "list" ? " (one item per line)" : ""}`}
           singleLine={isSingleLine(block)}
+          readOnly={readOnly}
           onChange={changeEdit}
           onCommit={(move) => {
             if (commitEdit()) afterBlockCommit(block.id, move);

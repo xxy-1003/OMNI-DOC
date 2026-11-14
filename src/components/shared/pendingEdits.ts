@@ -30,18 +30,59 @@ export type FlushResult = {
   flushed: number;
   /** Errors from drafts that could not be committed (they stay registered). */
   failures: unknown[];
+  /** Registry keys of the drafts that could not be committed. */
+  failedKeys: string[];
 };
 
 const pending = new Map<string, FlushFn>();
+/** Keys of older drafts kept because they couldn't be committed when replaced. */
+const preserved = new Set<string>();
+let preservedCounter = 0;
 
-/** Register (or replace) the flush callback for an editor with a dirty draft. */
+/**
+ * Register the flush callback for an editor with a dirty draft.
+ *
+ * Re-registering the same callback is a no-op. If a DIFFERENT callback is
+ * already registered under this key (an older draft, e.g. from an editor that
+ * has since unmounted), it is never silently replaced: it is committed first,
+ * and if that fails it is kept under its own key — ahead of the new draft, so
+ * a newer draft is committed after it — and keeps blocking document lifecycle
+ * actions and view switches until it is committed or explicitly discarded.
+ */
 export function setPendingEdit(key: string, flush: FlushFn): void {
+  const existing = pending.get(key);
+  if (existing && existing !== flush) {
+    try {
+      existing();
+      if (pending.get(key) === existing) pending.delete(key);
+    } catch (error) {
+      const keep = `${key}#preserved-${++preservedCounter}`;
+      pending.delete(key);
+      pending.set(keep, existing);
+      preserved.add(keep);
+      console.error(`An earlier unsaved edit (${key}) could not be committed; it has been kept.`, error);
+    }
+  }
   pending.set(key, flush);
 }
 
 /** Remove the callback once the draft has been committed or discarded. */
 export function clearPendingEdit(key: string): void {
   pending.delete(key);
+  preserved.delete(key);
+}
+
+/**
+ * True for an older draft kept by setPendingEdit: its editor is no longer on
+ * screen, so it can't be retried or discarded there.
+ */
+export function isPreservedPendingEdit(key: string): boolean {
+  return preserved.has(key);
+}
+
+/** Explicitly discard a draft (user decision). Its edit is not committed. */
+export function discardPendingEdit(key: string): void {
+  clearPendingEdit(key);
 }
 
 export function hasPendingEdits(): boolean {
@@ -57,13 +98,18 @@ export function hasPendingEdits(): boolean {
 export function flushPendingEdits(): FlushResult {
   const entries = [...pending.entries()];
   const failures: unknown[] = [];
+  const failedKeys: string[] = [];
 
   for (const [key, flush] of entries) {
     try {
       flush();
-      if (pending.get(key) === flush) pending.delete(key);
+      if (pending.get(key) === flush) {
+        pending.delete(key);
+        preserved.delete(key);
+      }
     } catch (error) {
       failures.push(error);
+      failedKeys.push(key);
     }
   }
 
@@ -71,7 +117,7 @@ export function flushPendingEdits(): FlushResult {
     console.error("Some pending edits could not be committed:", failures);
   }
 
-  return { flushed: entries.length, failures };
+  return { flushed: entries.length, failures, failedKeys };
 }
 
 export class PendingEditsError extends Error {
