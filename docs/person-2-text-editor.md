@@ -23,7 +23,9 @@ Backward compatibility (verified by `src/__tests__/textEditorModel.test.ts`):
   (`addBlock`, `updateBlock`, `deleteBlock`, `setNodePosition`, …).
 - Invalid values (`level: 4`, `level: "2"`, `ordered: "yes"`, …) are rejected.
 - Clearing a field (`level: undefined`) removes it from serialized JSON.
-- Server (`server/src/*`) needs no change — it already imports the shared schema.
+- The server needs no change for these fields — it already imports the shared
+  schema. (The server *was* changed later for a different reason: atomic
+  JSON writes, see section 6.)
 - AI generation is unaffected; generated documents simply omit the fields.
 
 `src/core/document/schema.ts` now re-exports the shared schema instead of
@@ -88,9 +90,10 @@ Failure safety:
 - if a flushed draft's *save* fails, the existing `drainQueue` check aborts
   the action and keeps the unsaved copy for Retry.
 
-The change to `documentStore.ts` is limited to: one import, a local
-`runLifecycleHooks()` helper, and one guard line at the start of each of the
-five actions.
+For this hook, the change to `documentStore.ts` is limited to: one import, a
+local `runLifecycleHooks()` helper, and one guard line at the start of each of
+the five actions. A later, separate change to the same five actions keeps a
+failed-save status visible (see section 6).
 
 ## 4. Compatibility across views
 
@@ -133,3 +136,62 @@ show the raw markers.
 
 Deleting a block that has relationships asks for confirmation, because
 `deleteBlock` cascades to its relationships.
+
+## 6. Changes to Person 1's files (for review)
+
+All changes to Person 1's code on `person-2-text-grid`, by commit:
+
+| Commit | File | Change |
+|--------|------|--------|
+| `c7c4f60` | `shared/document/schema.ts` | Optional `level` / `ordered` block fields (section 1) |
+| `c7c4f60` | `src/core/document/schema.ts` | Re-export of the shared schema (identical to `b73fd66`) |
+| `c7c4f60` | `src/core/document/operations.ts` | Added `insertBlockAt`, `moveBlock`; existing functions unchanged |
+| `c7c4f60` | `src/store/documentStore.ts` | Added `insertContentBlock`, `moveContentBlock` |
+| `d0fa935` | `src/store/documentStore.ts` | Lifecycle hook guard in five actions (section 3) |
+| `c8a1b12` | `src/store/documentStore.ts` | `failedSaveError()` — keep a failed-save status visible |
+| `75df8bd` | `server/src/index.ts`, `server/src/routes/ai.ts` | Document writes use `writeJsonAtomic` |
+
+### `failedSaveError()` in `documentStore.ts` (`c8a1b12`)
+
+- **Problem:** `openDocument`, `createDocument`, `generateAIDocument`,
+  `editAIDocument` and `loadDocuments` all began with
+  `set({ isLoading: true, error: null })`. `loadDocuments` (run whenever the
+  Documents sidebar opens, and by Refresh List) does not wait for pending
+  saves, so after a failed save the error was cleared for good and SaveStatus
+  showed "Saved" — without Retry — while the edit was still unsaved.
+- **Change:** those five calls now use `error: failedSaveError()`. It returns
+  the save failure's message only if the current document has a failed save
+  that is still unsaved (the store's private `failures` and `unsaved` maps);
+  otherwise `null`, exactly as before. No other line changed (+15 / −5).
+- **Behaviour kept:** unrelated errors are still cleared when an action
+  starts; a successful save or Retry still clears the error; the other four
+  actions were already re-setting the error via `drainQueue`.
+- **Tests:** `src/__tests__/saveStatus.test.ts` (11 tests).
+
+### `writeJsonAtomic` in the server (`75df8bd`)
+
+- **Problem:** documents were saved with `writeFile`, which truncates the file
+  before writing it. `GET /api/documents` reading the file at that moment got
+  partial JSON, logged `Unexpected end of JSON input` and skipped the
+  document, so the open document disappeared from the list and the Text /
+  Grid views showed "no saved document". Measured: the document was missing
+  in 126 of 200 concurrent save + list requests.
+- **Change:** new `server/src/writeJsonAtomic.ts`; the four document writes
+  (`POST /api/documents`, `PUT /api/documents/:id`, `POST /api/ai/generate`,
+  `POST /api/ai/edit`) call it instead of `writeFile`. Nothing else in
+  `index.ts` / `routes/ai.ts` changed.
+- **How:** write to `.<name>.<uuid>.tmp` in the same directory, `fsync`, then
+  rename over the target. On a write or rename error the previous file is
+  left untouched and the temporary file is removed. Temporary names don't end
+  in `.json`, so the list ignores them.
+- **Windows:** Node's rename uses `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`,
+  which replaces an existing file; transient `EPERM` / `EACCES` / `EBUSY`
+  (antivirus, indexing) are retried for about one second. Verified with
+  simulated errors only — not on a Windows machine. Microsoft does not
+  document that replacement as atomic.
+- **Limits:** this only prevents partial-file reads. It does not resolve
+  concurrent writers (two saves still end as last-rename-wins), and a crash
+  mid-write can leave a `.tmp` file behind (ignored by the list, not deleted).
+- **Tests:** `src/__tests__/writeJsonAtomic.test.ts` (10 tests). After the
+  change: 0 of 500 concurrent save + list requests missed the document.
+
