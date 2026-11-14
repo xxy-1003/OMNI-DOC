@@ -7,20 +7,8 @@ import { MindMapView } from "./components/mindmap/MindMapView";
 import { FlowchartView } from "./components/flowchart/FlowchartView";
 import { ReplView } from "./components/repl/ReplView";
 import { TextView } from "./components/text/TextView";
+import { GridView } from "./components/grid/GridView";
 import { flushPendingEdits } from "./components/shared/pendingEdits";
-
-// ---------------------------------------------------------------------------
-// Placeholder panel — slot for Person 2's Grid view
-// ---------------------------------------------------------------------------
-
-function GridViewPlaceholder() {
-  return (
-    <div className="view-placeholder">
-      <h2>Grid View</h2>
-      <p>Person 2's grid/table editor will appear here.</p>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // App
@@ -46,7 +34,7 @@ function App() {
       case "text":
         return <TextView />;
       case "grid":
-        return <GridViewPlaceholder />;
+        return <GridView />;
       case "mindmap":
         return <MindMapView />;
       case "flowchart":

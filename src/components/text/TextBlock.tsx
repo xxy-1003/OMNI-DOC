@@ -18,6 +18,7 @@ import {
   isTextBlockType,
   type TextBlockKind,
 } from "../../core/document/blockConversion";
+import { isCanonicalTable } from "../../core/document/tableUtils";
 import { blockTypeLabel } from "../shared/blockUtils";
 import { renderInline, toggleMarker, type InlineMarker } from "./inlineFormat";
 import { useBlockDraft } from "./useBlockDraft";
@@ -580,17 +581,6 @@ function ListContentEditor({
 // Tables and blocks with unexpected content — shown read-only, never altered
 // ---------------------------------------------------------------------------
 
-function isCanonicalTable(content: unknown): content is { columns: string[]; rows: string[][] } {
-  if (typeof content !== "object" || content === null || Array.isArray(content)) return false;
-  const { columns, rows } = content as Record<string, unknown>;
-  return (
-    Array.isArray(columns) &&
-    columns.every((c) => typeof c === "string") &&
-    Array.isArray(rows) &&
-    rows.every((r) => Array.isArray(r) && r.every((c) => typeof c === "string"))
-  );
-}
-
 function StructuredPreview({
   block,
   readOnly,
@@ -607,7 +597,7 @@ function StructuredPreview({
     return (
       <div className="text-structured">
         <div className="text-structured__label">
-          Table · {content.rows.length} row(s) × {content.columns.length} column(s) — editable in the Grid view
+          Table · {content.rows.length} row(s) × {content.columns.length} column(s) — edit it in the Grid view
         </div>
         <div className="text-structured__scroll">
           <table className="text-table-preview">
@@ -645,7 +635,7 @@ function StructuredPreview({
 
   const description =
     block.type === "table"
-      ? "Table data in a non-standard format — shown read-only. It will be editable in the Grid view."
+      ? "Table data in a non-standard format — shown read-only. The Grid view can convert it to an editable table after confirmation."
       : `This ${blockTypeLabel(block.type).toLowerCase()} block has content in an unexpected format and is shown read-only so nothing is lost.`;
 
   return (

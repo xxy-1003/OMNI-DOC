@@ -21,12 +21,17 @@ export class DraftCommitError extends Error {
   }
 }
 
-function fail(message: string): never {
-  // Surface through the store's existing error mechanism, then throw so the
-  // caller keeps the draft and any lifecycle action is aborted.
+/**
+ * Reject a draft commit: surface the message through the store's existing
+ * error mechanism, then throw so the caller keeps the draft and any lifecycle
+ * action is aborted. Shared by the Text and Grid editors.
+ */
+export function rejectDraft(message: string): never {
   useDocumentStore.setState({ error: message });
   throw new DraftCommitError(message);
 }
+
+const fail = rejectDraft;
 
 /**
  * Commit an editor draft into the canonical document store.

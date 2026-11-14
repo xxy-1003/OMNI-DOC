@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import "./text.css";
 
 import type { ContentBlock, NewBlockInput } from "../../core/document";
@@ -13,6 +13,7 @@ import {
 import { useDocumentStore } from "../../store/documentStore";
 import { DocumentControls } from "../shell/DocumentControls";
 import { flushPendingEdits } from "../shared/pendingEdits";
+import { usePendingEditGuards } from "../shared/usePendingEditGuards";
 import type { InlineMarker } from "./inlineFormat";
 import {
   TextBlock,
@@ -79,24 +80,8 @@ export function TextView() {
     return counts;
   }, [document.relationships]);
 
-  // Commit drafts if the tab is hidden or the page is closed. Persistence is
-  // owned by the store's save queue, so we also warn while a save is running.
-  useEffect(() => {
-    const onHidden = () => {
-      if (window.document.visibilityState === "hidden") flushPendingEdits();
-    };
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      const { failures } = flushPendingEdits();
-      if (failures.length > 0 || useDocumentStore.getState().isSaving) e.preventDefault();
-    };
-    window.document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => {
-      window.document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      flushPendingEdits();
-    };
-  }, []);
+  // Commit drafts if the tab is hidden, the page is closed or the view unmounts.
+  usePendingEditGuards();
 
   // ---------------------------------------------------------------------------
   // Actions — every change goes through the shared store's operations
