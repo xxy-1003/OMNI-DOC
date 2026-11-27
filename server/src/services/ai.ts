@@ -1,5 +1,4 @@
 
-import { GoogleGenAI } from "@google/genai";
 import type { OmniDocument } from "../../../shared/document";
 import {
   buildGenerationPrompt,
@@ -7,27 +6,17 @@ import {
   finalizeGeneratedDocument,
   finalizeEditedDocument,
 } from "./aiPrompt";
+import type { AIProvider } from "./aiProvider";
 
-const MODEL = "gemini-3.5-flash-lite";
-// Generate a JSON response using Gemini
-async function generateWithGemini(prompt: string): Promise<unknown> {
-  const apiKey = process.env.GEMINI_API_KEY;
+export const MODEL = "gemini-3.5-flash-lite";
 
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is missing from server/.env");
-  }
-
-  const ai = new GoogleGenAI({ apiKey });
-
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-    },
-  });
-
-  const responseText = response.text;
+/**
+ * Generate a JSON response through the given provider. The caller passes the
+ * gateway's provider-shaped view, so limits, budget and the breaker apply.
+ * This module never talks to the SDK.
+ */
+async function generateJsonVia(provider: AIProvider, prompt: string): Promise<unknown> {
+  const responseText = await provider.generateJson({ prompt, signal: new AbortController().signal });
 
   if (!responseText) {
     throw new Error("Gemini returned an empty response.");
@@ -42,21 +31,23 @@ async function generateWithGemini(prompt: string): Promise<unknown> {
 
 // Generate a new OMNI document
 export async function generateDocumentFromPrompt(
-  prompt: string
+  prompt: string,
+  provider: AIProvider
 ): Promise<OmniDocument> {
   const now = new Date().toISOString();
   const aiPrompt = buildGenerationPrompt(prompt, now);
-  const result = await generateWithGemini(aiPrompt);
+  const result = await generateJsonVia(provider, aiPrompt);
   return finalizeGeneratedDocument(result, now);
 }
 
-// Edit an existing OMNI document using Gemini
+// Edit an existing OMNI document
 export async function editDocument(
   document: OmniDocument,
-  instruction: string
+  instruction: string,
+  provider: AIProvider
 ): Promise<OmniDocument> {
   const now = new Date().toISOString();
   const aiPrompt = buildEditPrompt(document, instruction);
-  const result = await generateWithGemini(aiPrompt);
+  const result = await generateJsonVia(provider, aiPrompt);
   return finalizeEditedDocument(document, result, now);
 }

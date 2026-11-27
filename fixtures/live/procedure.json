@@ -1,0 +1,55 @@
+{
+  "id": "live-procedure",
+  "title": "Handling a Customer Refund Request",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-26T09:00:00.000Z",
+  "updatedAt": "2026-11-26T09:00:00.000Z",
+  "blocks": [
+    { "id": "block-1", "type": "heading", "content": "Overview" },
+    {
+      "id": "block-2",
+      "type": "paragraph",
+      "content": "This guide is for the support staff of Brightline Home Goods, a fictional online shop. It explains how an agent handles a refund request from the moment the ticket arrives until the customer has been told the result. Following the same steps every time keeps decisions consistent and keeps the customer informed."
+    },
+    { "id": "block-3", "type": "heading", "content": "Steps to Process a Refund" },
+    {
+      "id": "block-4",
+      "type": "list",
+      "ordered": true,
+      "content": [
+        "Open the refund ticket and read the customer's reason for the request.",
+        "Find the order in the order system using the order number in the ticket.",
+        "Check the delivery date and the condition of the item described by the customer.",
+        "If the order was delivered within 30 days, approve the refund request; otherwise, send the customer the store credit policy.",
+        "Record the refund amount and the payment method used for the original order.",
+        "Submit the refund to the payments team for processing.",
+        "Send the customer a confirmation email with the refund amount and the expected time to receive it.",
+        "Close the ticket and add a short note describing the outcome."
+      ]
+    },
+    { "id": "block-5", "type": "heading", "content": "What to Do If the Refund Fails" },
+    {
+      "id": "block-6",
+      "type": "list",
+      "ordered": true,
+      "content": [
+        "Check the payments dashboard for the error code attached to the refund.",
+        "If the card has expired, ask the customer for a bank transfer instead; otherwise, resubmit the refund to the payments team.",
+        "Tell the customer about the delay and give them the new expected date."
+      ]
+    },
+    { "id": "block-7", "type": "heading", "content": "Rules to Remember" },
+    {
+      "id": "block-8",
+      "type": "paragraph",
+      "content": "Never promise a refund date that the payments team has not confirmed. Refunds above 500 dollars need a team lead to approve the request. Keep every customer message polite and free of internal jargon, and never ask a customer to send full card numbers by email."
+    }
+  ],
+  "relationships": [
+    { "id": "rel-1", "sourceBlockId": "block-1", "targetBlockId": "block-2", "type": "parent-child" },
+    { "id": "rel-2", "sourceBlockId": "block-3", "targetBlockId": "block-4", "type": "parent-child" },
+    { "id": "rel-3", "sourceBlockId": "block-5", "targetBlockId": "block-6", "type": "parent-child" },
+    { "id": "rel-4", "sourceBlockId": "block-7", "targetBlockId": "block-8", "type": "parent-child" }
+  ],
+  "views": {}
+}

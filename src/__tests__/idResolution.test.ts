@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveId } from "../components/repl/replUtils";
+import { resolveId } from "../components/shared/blockUtils";
 
 interface Item {
   id: string;

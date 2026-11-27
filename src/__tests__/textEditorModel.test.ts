@@ -1,5 +1,5 @@
 /**
- * Person 2 — Text editor: canonical-model tests (pure functions only).
+ * Person 2 â€” Text editor: canonical-model tests (pure functions only).
  *
  * Covers: backward compatibility of the extended schema (optional `level` /
  * `ordered`), block insertion and reordering, block type conversion, and
@@ -28,7 +28,7 @@ import {
   textToListItems,
 } from "../core/document/blockConversion";
 import { blockLabel, blockSearchText, isInlineEditable } from "../components/shared/blockUtils";
-import { renderInline, toggleMarker } from "../components/text/inlineFormat";
+import { renderInlineText as renderInline, toggleMarker } from "../core/format/inline";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -69,7 +69,7 @@ const block = (doc: OmniDocument, id: string) => doc.blocks.find((b) => b.id ===
 // Schema backward compatibility
 // ---------------------------------------------------------------------------
 
-describe("extended schema — backward compatibility", () => {
+describe("extended schema â€” backward compatibility", () => {
   it("client and server use the same schema object", () => {
     expect(OmniDocumentSchema).toBe(SharedSchema);
   });
@@ -258,14 +258,14 @@ describe("block conversion", () => {
     return updateBlock(doc, id, result.updates);
   };
 
-  it("paragraph → heading 2 keeps text, ID and relationships", () => {
+  it("paragraph â†’ heading 2 keeps text, ID and relationships", () => {
     const doc = apply(legacyDoc(), "p", "heading-2");
     expect(block(doc, "p")).toEqual({ id: "p", type: "heading", content: "Hello", level: 2 });
     expect(doc.relationships).toEqual(legacyDoc().relationships);
     expect(doc.views).toEqual(legacyDoc().views);
   });
 
-  it("heading → paragraph clears the level", () => {
+  it("heading â†’ paragraph clears the level", () => {
     const withLevel = updateBlock(legacyDoc(), "h", { level: 3 });
     const doc = apply(withLevel, "h", "paragraph");
     expect(JSON.parse(JSON.stringify(block(doc, "h")))).toEqual({
@@ -275,12 +275,12 @@ describe("block conversion", () => {
     });
   });
 
-  it("multi-line paragraph → numbered list splits lines, ignoring blank lines", () => {
+  it("multi-line paragraph â†’ numbered list splits lines, ignoring blank lines", () => {
     const doc = apply(updateBlock(legacyDoc(), "p", { content: "one\n\ntwo\n  \nthree" }), "p", "numbered-list");
     expect(block(doc, "p")).toMatchObject({ type: "list", content: ["one", "two", "three"], ordered: true });
   });
 
-  it("list → paragraph joins items with newlines and clears ordered", () => {
+  it("list â†’ paragraph joins items with newlines and clears ordered", () => {
     const doc = apply(updateBlock(legacyDoc(), "l", { ordered: true }), "l", "paragraph");
     expect(JSON.parse(JSON.stringify(block(doc, "l")))).toEqual({
       id: "l",
@@ -289,18 +289,18 @@ describe("block conversion", () => {
     });
   });
 
-  it("list ↔ paragraph round trip keeps all non-empty items", () => {
+  it("list â†” paragraph round trip keeps all non-empty items", () => {
     const items = ["first", "second **bold**", "third"];
     expect(textToListItems(listItemsToText(items))).toEqual(items);
   });
 
-  it("bulleted ↔ numbered toggles only the ordered flag", () => {
+  it("bulleted â†” numbered toggles only the ordered flag", () => {
     const doc = apply(legacyDoc(), "l", "numbered-list");
     expect(block(doc, "l")).toMatchObject({ content: ["a", "b"], ordered: true });
     expect(blockKind(block(doc, "l"))).toBe("numbered-list");
   });
 
-  it("concept → process keeps text", () => {
+  it("concept â†’ process keeps text", () => {
     expect(block(apply(legacyDoc(), "c", "process"), "c")).toMatchObject({
       type: "process",
       content: "Idea",
@@ -319,7 +319,7 @@ describe("block conversion", () => {
     expect(convertBlock(odd, "heading-1").ok).toBe(false);
   });
 
-  it("empty text → list gives one empty item", () => {
+  it("empty text â†’ list gives one empty item", () => {
     expect(textToListItems("")).toEqual([""]);
   });
 

@@ -1,0 +1,10 @@
+{
+  "id": "fixture-empty",
+  "title": "Empty document",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-20T09:00:00.000Z",
+  "updatedAt": "2026-11-20T09:00:00.000Z",
+  "blocks": [],
+  "relationships": [],
+  "views": {}
+}

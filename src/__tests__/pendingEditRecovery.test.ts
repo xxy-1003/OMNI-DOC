@@ -191,10 +191,11 @@ describe("prepareViewSwitch", () => {
 });
 
 describe("old drafts can't overwrite newer content (same tab)", () => {
-  it("a Grid block draft is rejected if the block changed after editing started", async () => {
-    await state().updateContentBlock("p", { content: "Newer" });
-    expect(() => commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "Old draft")).toThrow(/changed elsewhere/);
-    expect(content("p")).toBe("Newer");
+  it("a rejected Grid cell draft sets the 'changed elsewhere' error", async () => {
+    await state().updateContentBlock("t", { content: { columns: ["A"], rows: [["Newer"], ["2"]] } });
+    expect(() =>
+      commitGridEdit("doc-1", { kind: "cell", blockId: "t", row: 0, column: 0, rows: 2, columns: 1 }, "1", "Old draft")
+    ).toThrow(/changed elsewhere/);
     expect(state().error).toMatch(/changed elsewhere/);
   });
 
@@ -211,15 +212,16 @@ describe("old drafts can't overwrite newer content (same tab)", () => {
   it("a preserved old Grid draft committed later can't overwrite a newer edit of the same block", async () => {
     // Old draft (started from "Para"), rejected while loading → preserved.
     useDocumentStore.setState({ isLoading: true });
-    const older = () => { commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "Old draft"); };
+    const target = { kind: "cell", blockId: "t", row: 0, column: 0, rows: 2, columns: 1 } as const;
+    const older = () => { commitGridEdit("doc-1", target, "1", "Old draft"); };
     setPendingEdit("grid:doc-1", older);
     setPendingEdit("grid:doc-1", () => {}); // new Grid edit registered → older preserved
     useDocumentStore.setState({ isLoading: false });
     // Newer edit saved directly (Enter), not via the registry.
-    commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "Newer edit");
+    commitGridEdit("doc-1", target, "1", "Newer edit");
     // The preserved old draft is retried: rejected, newer content kept.
     const { failedKeys } = flushPendingEdits();
     expect(failedKeys).toHaveLength(1);
-    expect(content("p")).toBe("Newer edit");
+    expect(content("t")).toEqual({ columns: ["A"], rows: [["Newer edit"], ["2"]] });
   });
 });

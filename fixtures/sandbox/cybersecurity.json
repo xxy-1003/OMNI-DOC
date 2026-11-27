@@ -1,0 +1,62 @@
+{
+  "id": "fixture-cybersecurity",
+  "title": "The Importance of Cybersecurity for University Students",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-13T06:44:31.515Z",
+  "updatedAt": "2026-11-13T06:44:56.773Z",
+  "blocks": [
+    { "id": "block-1", "type": "heading", "content": "Introduction" },
+    {
+      "id": "block-2",
+      "type": "paragraph",
+      "content": "University students are prime targets for cybercriminals due to their access to institutional networks, financial aid resources, and valuable personal data. As higher education becomes increasingly digital, understanding and practicing basic cybersecurity is no longer optional—it is a critical life skill."
+    },
+    { "id": "block-3", "type": "heading", "content": "Key Cybersecurity Risks and Examples" },
+    {
+      "id": "block-4",
+      "type": "list",
+      "content": [
+        "Phishing Scams: Fraudulent emails mimicking the university registrar or financial aid office asking for login credentials.",
+        "Weak Passwords: Using easily guessable passwords across multiple student portals and personal social media accounts.",
+        "Unsecured Public Wi-Fi: Browsing or accessing student records over open campus or coffee shop Wi-Fi without a VPN.",
+        "Device Vulnerabilities: Failing to update operating systems and antivirus software on laptops and smartphones."
+      ]
+    },
+    { "id": "block-5", "type": "heading", "content": "Best Practices for Students" },
+    {
+      "id": "block-6",
+      "type": "list",
+      "content": [
+        "Enable Multi-Factor Authentication (MFA) on all university and personal accounts.",
+        "Use a reputable password manager to generate and store complex, unique passwords.",
+        "Verify the sender's email address before clicking links or downloading attachments.",
+        "Regularly back up important academic files to a secure cloud service."
+      ]
+    },
+    { "id": "block-9", "type": "heading", "content": "What to Do If Your Account Is Hacked" },
+    {
+      "id": "block-10",
+      "type": "list",
+      "content": [
+        "Immediately change your password and update recovery information if you still have access.",
+        "Contact the university's IT support or help desk to report the breach and secure institutional systems.",
+        "Notify friends, family, or contacts if the hacked account is sending out spam or malicious links.",
+        "Scan your personal devices for malware and update all security software."
+      ]
+    },
+    { "id": "block-7", "type": "heading", "content": "Conclusion" },
+    {
+      "id": "block-8",
+      "type": "paragraph",
+      "content": "By adopting proactive cybersecurity habits, university students can protect not only their academic careers and personal finances but also build foundational habits that will safeguard their professional lives long after graduation."
+    }
+  ],
+  "relationships": [
+    { "id": "rel-1", "sourceBlockId": "block-1", "targetBlockId": "block-2", "type": "parent-child" },
+    { "id": "rel-2", "sourceBlockId": "block-3", "targetBlockId": "block-4", "type": "parent-child" },
+    { "id": "rel-3", "sourceBlockId": "block-5", "targetBlockId": "block-6", "type": "parent-child" },
+    { "id": "rel-5", "sourceBlockId": "block-9", "targetBlockId": "block-10", "type": "parent-child" },
+    { "id": "rel-4", "sourceBlockId": "block-7", "targetBlockId": "block-8", "type": "parent-child" }
+  ],
+  "views": {}
+}

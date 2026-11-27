@@ -1,138 +1,29 @@
-
 import { Router } from "express";
-import {
-  mkdir,
-  readFile,
-} from "node:fs/promises";
-import path from "node:path";
+import { generateDocumentFromPrompt, editDocument } from "../services/ai";
+import { getGateway, ownerFor } from "../gateway";
+import type { Request } from "express";
+import { getStorageManager, type StorageSource } from "../storage";
+import { createAiHandlers } from "./aiHandlers";
+import { createStatusHandler } from "./aiStatus";
 
-import {
-  generateDocumentFromPrompt,
-  editDocument,
-} from "../services/ai";
-
-import { OmniDocumentSchema } from "../../../shared/document";
-import { writeJsonAtomic } from "../writeJsonAtomic";
-
+// Legacy AI routes. The logic lives in ./aiHandlers (testable without a model):
+//   /generate  returns a proposed new document. It creates nothing.
+//   /edit      returns a proposed change set. It never saves anything.
 const router = Router();
 
-const STORAGE_DIR = path.join(
-  process.cwd(),
-  "data",
-  "documents"
-);
+// createApp puts its storage source in app.locals. The process-wide manager is the fallback.
+const sourceOf = (req: Request): StorageSource =>
+  (req.app.locals.storageSource as StorageSource | undefined) ?? getStorageManager();
 
-// Generate a document using AI
-router.post("/generate", async (req, res) => {
-  try {
-    const prompt = req.body?.prompt;
+const handlers = (req: Request) =>
+  createAiHandlers({
+    storage: sourceOf(req),
+    generate: (prompt, req) => generateDocumentFromPrompt(prompt, getGateway().asProvider(ownerFor(req))),
+    edit: (document, instruction, req) => editDocument(document, instruction, getGateway().asProvider(ownerFor(req))),
+  });
 
-    if (typeof prompt !== "string" || !prompt.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a prompt.",
-      });
-    }
-
-    if (prompt.length > 8000) {
-      return res.status(400).json({
-        success: false,
-        message: "Prompt cannot exceed 8000 characters.",
-      });
-    }
-
-    const document = await generateDocumentFromPrompt(
-      prompt.trim()
-    );
-
-    await mkdir(STORAGE_DIR, { recursive: true });
-
-    await writeJsonAtomic(path.join(STORAGE_DIR, `${document.id}.json`), document);
-
-    res.status(201).json({
-      success: true,
-      message: "AI document generated successfully.",
-      document,
-    });
-  } catch (error) {
-    console.error("AI generation error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to generate document using AI.",
-    });
-  }
-});
-
-// Edit an existing document
-router.post("/edit", async (req, res) => {
-  try {
-    const { documentId, instruction } = req.body ?? {};
-
-    if (
-      typeof documentId !== "string" ||
-      !documentId.trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a document ID.",
-      });
-    }
-
-    if (
-      typeof instruction !== "string" ||
-      !instruction.trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide an editing instruction.",
-      });
-    }
-
-    if (instruction.length > 8000) {
-      return res.status(400).json({
-        success: false,
-        message: "Instruction cannot exceed 8000 characters.",
-      });
-    }
-
-    const filePath = path.join(
-      STORAGE_DIR,
-      `${documentId}.json`
-    );
-
-    const fileContent = await readFile(filePath, "utf-8");
-    const existingDocument = OmniDocumentSchema.parse(
-      JSON.parse(fileContent)
-    );
-
-    const updatedDocument = await editDocument(
-      existingDocument,
-      instruction.trim()
-    );
-
-    await writeJsonAtomic(filePath, updatedDocument);
-
-    res.json({
-      success: true,
-      message: "Document edited successfully.",
-      document: updatedDocument,
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return res.status(404).json({
-        success: false,
-        message: "Document not found.",
-      });
-    }
-
-    console.error("AI editing error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to edit document.",
-    });
-  }
-});
+router.get("/status", createStatusHandler(getGateway));
+router.post("/generate", (req, res) => handlers(req).generate(req, res));
+router.post("/edit", (req, res) => handlers(req).edit(req, res));
 
 export default router;

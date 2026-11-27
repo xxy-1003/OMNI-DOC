@@ -39,15 +39,27 @@ const mockCreate = vi.fn(async (title: string): Promise<OmniDocument> => {
   calls.push("create");
   return makeDoc("doc-new", title);
 });
-const mockGenerate = vi.fn(async (): Promise<OmniDocument> => {
+// Like the server now: nothing is created. The result is a proposal (document + change set).
+const mockGenerate = vi.fn(async () => {
   calls.push("generate");
-  return makeDoc("doc-ai", "AI");
+  return {
+    document: makeDoc("doc-ai", "AI"),
+    changeSet: { operations: [{ op: "addBlock" as const, block: { id: "ai-1", type: "paragraph" as const, content: "AI" }, index: 0 }] },
+    message: "AI document proposed.",
+    warnings: [] as string[],
+  };
 });
 // Like the server: AI editing reads the *stored* document.
-const mockEdit = vi.fn(async (id: string): Promise<OmniDocument> => {
+const mockEdit = vi.fn(async (id: string) => {
   calls.push(`edit:${id}`);
   const stored = structuredClone(serverDocs.get(id)!);
-  return { ...stored, blocks: [...stored.blocks, { id: "ai", type: "paragraph", content: "AI" }] };
+  const block = { id: "ai", type: "paragraph" as const, content: "AI" };
+  return {
+    document: { ...stored, blocks: [...stored.blocks, block] },
+    changeSet: { operations: [{ op: "addBlock" as const, block, index: stored.blocks.length }] },
+    message: "AI edit proposed.",
+    warnings: [] as string[],
+  };
 });
 
 vi.mock("../services/api", () => ({
@@ -58,9 +70,15 @@ vi.mock("../services/api", () => ({
   checkBackendHealth: async () => ({ ok: true }),
   generateAIDocument: () => mockGenerate(),
   editAIDocument: (id: string) => mockEdit(id),
+  // Pulled in transitively via ChatDock -> chatStore; never called in these tests.
+  sendChatMessage: async () => {
+    throw new Error("sendChatMessage is not used in lifecycle tests");
+  },
+  ChatApiError: class ChatApiError extends Error {},
 }));
 
 import { useDocumentStore } from "../store/documentStore";
+import { useProposalStore } from "../store/proposalStore";
 import { OmniDocumentSchema } from "../core/document";
 import {
   LifecycleHookError,
@@ -130,6 +148,7 @@ beforeEach(() => {
     isSaving: false,
     error: null,
   });
+  useProposalStore.getState().clear();
   for (const fn of [mockSave, mockGet, mockGetAll, mockCreate, mockGenerate, mockEdit]) fn.mockClear();
 });
 
@@ -232,21 +251,32 @@ describe("pending drafts are committed and saved before the action proceeds", ()
     expect(state().document.id).toBe("doc-new");
   });
 
-  it("generateAIDocument: draft saved before the AI request", async () => {
+  it("generateAIDocument: draft saved before the AI request; the result is a proposal and nothing is created", async () => {
     registerDraft("b", ["x", "y"]);
     await state().generateAIDocument("prompt");
     expect(calls[0]).toMatch(/^save:doc-1:/);
     expect(calls[1]).toBe("generate");
+    expect(calls).not.toContain("create");
     expect(serverDocs.get("doc-1")!.blocks[1].content).toEqual(["x", "y"]);
-    expect(state().document.id).toBe("doc-ai");
+    // The open document stays open and unchanged; the AI document waits for approval.
+    expect(state().document.id).toBe("doc-1");
+    expect(serverDocs.has("doc-ai")).toBe(false);
+    const [proposal] = useProposalStore.getState().pending();
+    expect(proposal).toMatchObject({ kind: "new-document", source: "legacy-generate", status: "pending", newDocumentTitle: "AI" });
   });
 
-  it("editAIDocument: draft saved before the AI request, so the AI edits the latest version", async () => {
+  it("editAIDocument: saves the draft, then the result is a proposal and the open document is unchanged", async () => {
     registerDraft("a", "typed");
     await state().editAIDocument("improve");
+    // The pending edit is saved first so the AI works on the latest version.
     expect(calls).toEqual(['save:doc-1:"typed"', "edit:doc-1"]);
     expect(contentOf(state().document)).toBe("typed");
-    expect(state().document.blocks.map((b) => b.id)).toEqual(["a", "b", "ai"]);
+    expect(state().document.blocks.map((b) => b.id)).toEqual(["a", "b"]);
+    expect(state().error).toBeNull();
+    expect(state().isLoading).toBe(false);
+    expect(mockSave).toHaveBeenCalledTimes(1); // only the draft; the AI result was not saved
+    const [proposal] = useProposalStore.getState().pending();
+    expect(proposal).toMatchObject({ kind: "changes", source: "legacy-edit", status: "pending", documentId: "doc-1" });
   });
 
   it("loadDocuments (sidebar open / Refresh List): draft committed, saved, not skipped", async () => {

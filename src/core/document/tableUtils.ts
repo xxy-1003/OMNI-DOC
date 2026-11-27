@@ -9,6 +9,10 @@
  * - every row has exactly `columns.length` cells; an empty cell is "".
  * - any other keys on the content object (e.g. a caption added by AI) are
  *   preserved untouched by every operation in this module.
+ * - `rowKeys` (optional) gives each row a stable identity so that a derived table can remember
+ *   which source each row came from. It is kept in step by insertRow and deleteRow. When it does
+ *   not line up with the rows (for example after an AI rewrite of the table), every row counts as
+ *   unlinked and nothing is guessed: the keys are then left exactly as they are.
  *
  * The shared schema only requires table content to be an object, so tables
  * in other shapes can exist (AI output, older documents). They are never
@@ -36,6 +40,43 @@ export function isCanonicalTable(content: unknown): content is CanonicalTable {
   if (!isStringArray(columns) || columns.length === 0) return false;
   if (!Array.isArray(rows)) return false;
   return rows.every((row) => isStringArray(row) && row.length === columns.length);
+}
+
+/** The row keys, when there is exactly one per row. Otherwise null: the rows are unlinked. */
+export function alignedRowKeys(table: { rows: unknown[]; rowKeys?: unknown }): string[] | null {
+  const keys = table.rowKeys;
+  if (!Array.isArray(keys) || keys.length !== table.rows.length) return null;
+  return keys.every((k) => typeof k === "string" && k !== "") && new Set(keys).size === keys.length ? (keys as string[]) : null;
+}
+
+/** The key of one row, or null when the table has no aligned keys. */
+export function rowKeyAt(table: { rows: unknown[]; rowKeys?: unknown }, index: number): string | null {
+  return alignedRowKeys(table)?.[index] ?? null;
+}
+
+let rowKeyCounter = 0;
+
+/**
+ * A key that is unique across time, not only among the rows present now. A key that was used
+ * and later deleted must never come back for a new row, or a stale origin.rowRefs entry would
+ * link the new row to an old source. Keys are 'r' + random hex + a per-session counter.
+ * Existing keys (r1, r2, ...) stay valid and are never changed.
+ */
+export function newRowKey(existing: readonly string[]): string {
+  const used = new Set(existing);
+  let key: string;
+  do {
+    rowKeyCounter += 1;
+    let random: string;
+    if (typeof globalThis.crypto?.getRandomValues === "function") {
+      const bytes = globalThis.crypto.getRandomValues(new Uint8Array(8));
+      random = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    } else {
+      random = Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+    }
+    key = `r${random}${rowKeyCounter.toString(36)}`;
+  } while (used.has(key));
+  return key;
 }
 
 export function createTable(columnCount = 3, rowCount = 2): CanonicalTable {
@@ -222,13 +263,22 @@ export function insertRow(table: CanonicalTable, index: number): CanonicalTable 
   assertInsertIndex(index, table.rows.length, "row");
   const rows = [...table.rows];
   rows.splice(index, 0, table.columns.map(() => ""));
-  return { ...table, rows };
+  const keys = alignedRowKeys(table);
+  if (!keys) return { ...table, rows };
+  const rowKeys = [...keys];
+  rowKeys.splice(index, 0, newRowKey(keys));
+  return { ...table, rows, rowKeys };
 }
 
 export function deleteRow(table: CanonicalTable, index: number): CanonicalTable {
   assertCanonical(table);
   assertIndex(index, table.rows.length, "Row");
-  return { ...table, rows: table.rows.filter((_, r) => r !== index) };
+  const keys = alignedRowKeys(table);
+  return {
+    ...table,
+    rows: table.rows.filter((_, r) => r !== index),
+    ...(keys ? { rowKeys: keys.filter((_, r) => r !== index) } : {}),
+  };
 }
 
 export function insertColumn(table: CanonicalTable, index: number, name?: string): CanonicalTable {

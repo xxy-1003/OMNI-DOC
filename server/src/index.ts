@@ -1,261 +1,132 @@
 import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, unlink } from "node:fs/promises"; import path from "node:path";
-import aiRouter from "./routes/ai";
-import { writeJsonAtomic } from "./writeJsonAtomic";
-
-import { OmniDocumentSchema } from "../../shared/document";
-
-const app = express();
-const PORT = 3001;
-
-// Storage location
-const STORAGE_DIR = path.join(
-  process.cwd(),
-  "data",
-  "documents"
-);
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use("/api/ai", aiRouter);
-
-// Ensure storage folder exists
-async function ensureStorage() {
-  await mkdir(STORAGE_DIR, { recursive: true });
+import type { RequestHandler } from "express";
+import { resolveHostedLimits, type HostedLimits } from "./abuse/limits";
+import { createApp } from "./app";
+import { getDataConfig, resolveGatewayConfig } from "./config";
+import { redactedHostedSummary, resolveHostedConfig, type OmniRuntimeConfig } from "./hostedConfig";
+import { createOwnerResolver, type HostedResolverDeps, type OwnerResolver } from "./identity";
+import { getGateway } from "./gateway";
+import { assertModelConfig, describeForOperatorLog } from "./gateway/modelConfig";
+import { MODEL } from "./services/ai";
+import { getStorageManager, initHostedStorage } from "./storage";
+import { resolveWorkspaceLimits, type WorkspaceLimits } from "./storage/workspaceLimits";
+// Hosted mode (OMNI_MODE=hosted) validates its settings first and refuses to start when
+// they are unsafe. The error names settings only, never values. Local mode is unaffected.
+let runtime: OmniRuntimeConfig = { mode: "local" };
+try {
+  runtime = resolveHostedConfig();
+  if (runtime.mode === "hosted") console.log("Hosted config:", JSON.stringify(redactedHostedSummary(runtime)));
+} catch (error) {
+  console.error(`Refusing to start: ${error instanceof Error ? error.message : "invalid hosted configuration."}`);
+  process.exit(1);
 }
-
-// Validate document ID
-function isValidId(id: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+// Hosted abuse limits (T13.11): one object from the environment, safe defaults, validated bounds.
+// An invalid value refuses the start and names the variable only. Local mode reads none of it.
+let limits: HostedLimits | undefined;
+if (runtime.mode === "hosted") {
+  try {
+    limits = resolveHostedLimits();
+  } catch (error) {
+    console.error(`Refusing to start: ${error instanceof Error ? error.message : "invalid limits."}`);
+    process.exit(1);
+  }
 }
-
-// Get document file path
-function getDocumentPath(id: string): string {
-  return path.join(STORAGE_DIR, `${id}.json`);
+// Data location, port and sandbox mode come from ./config (defaults unchanged:
+// <cwd>/data/documents on port 3001). In sandbox mode an unsafe data root
+// throws here, before the server listens or any file is touched.
+const CONFIG = getDataConfig();
+const PORT = CONFIG.port;
+// AI start-up checks. Hosted mode without a budget, an invalid setting, or an unqualified
+// GEMINI_MODEL refuse to start. Hosted mode without OMNI_PUBLIC_RELEASE=1 starts CLOSED
+// (AI kill switch on, registration closed). The default local start (nothing set) passes. Only a coarse "AI: configured" line is printed; the model id is never logged.
+try {
+  resolveGatewayConfig();
+  console.log(describeForOperatorLog(assertModelConfig({ env: process.env, defaultModel: MODEL })));
+  getGateway();
+} catch (error) {
+  console.error(`Refusing to start: ${error instanceof Error ? error.message : "invalid AI configuration."}`);
+  process.exit(1);
 }
-
-// Welcome route
-app.get("/", (_req, res) => {
-  res.json({
-    message: "Welcome to OMNI API!",
-    status: "Server is running",
+// All document files are read and written through the storage module, one owner at a time
+// (storageFor(ownerId)). It makes a verified snapshot of a document before replacing or deleting
+// it. Hosted: <hostedRoot>/workspaces/<accountId>/. Local and sandbox: the existing data root.
+// The account id check is filled in once the auth modules are loaded; until then it refuses all.
+let accountIdCheck: (value: unknown) => boolean = () => false;
+// Hosted only: fairness caps per workspace (OMNI_MAX_DOCS, OMNI_MAX_DOC_BYTES, OMNI_MAX_WORKSPACE_BYTES,
+// OMNI_UNVERIFIED_MAX_DOCS). An invalid value refuses to start and names the setting, never the value.
+let workspaceLimits: WorkspaceLimits | undefined;
+if (runtime.mode === "hosted") {
+  try {
+    workspaceLimits = resolveWorkspaceLimits();
+  } catch (error) {
+    console.error(`Refusing to start: ${error instanceof Error ? error.message : "invalid storage limits."}`);
+    process.exit(1);
+  }
+}
+const storage =
+  runtime.mode === "hosted"
+    ? initHostedStorage(runtime.dataRoot, (value) => accountIdCheck(value), workspaceLimits)
+    : getStorageManager();
+// Hosted only (T13.19): accounts. The auth modules (and the SQLite driver) are loaded with import()
+// only in hosted mode, so a local or sandbox start does not even load them. The slots below keep
+// the auth router and the owner resolver at their place in the middleware order (see ./app); the
+// server listens only after they are filled and the checks passed. Without OMNI_PUBLIC_RELEASE=1
+// registration answers 403 "Registration is closed." and existing accounts can still sign in.
+let startupChecks: Promise<void> = Promise.resolve();
+let authMount: RequestHandler | undefined;
+let ownerResolver: OwnerResolver = createOwnerResolver("local");
+if (runtime.mode === "hosted") {
+  const hosted = runtime;
+  let authRouter: RequestHandler | undefined;
+  authMount = (req, res, next) => (authRouter ? authRouter(req, res, next) : next());
+  // Until the auth modules are loaded nobody is signed in (the server is not listening yet anyway).
+  let session: HostedResolverDeps["getSessionForRequest"] = async () => null;
+  ownerResolver = createOwnerResolver("hosted", {
+    getSessionForRequest: (req, res) => session(req, res),
+    isAccountId: (value): value is string => accountIdCheck(value),
   });
+  startupChecks = (async () => {
+    const { assertAccountStoreReady, isAccountId, openAccountStore } = await import("./auth/accountStore");
+    const { createAuth } = await import("./auth/auth");
+    const { createAuthRouter } = await import("./auth/routes");
+    const { createEmailSender } = await import("./email/factory");
+    const store = openAccountStore({ dataRoot: hosted.dataRoot });
+    assertAccountStoreReady(store.db);
+    const omniAuth = createAuth({
+      store,
+      config: hosted,
+      emailSender: createEmailSender(hosted),
+      ...(limits
+        ? { rateLimits: limits.auth, ipBackstop: limits.ipBackstop, signupPerIpPerDay: limits.signupPerIpPerDay }
+        : {}),
+    });
+    await omniAuth.assertSchemaCompatible();
+    authRouter = createAuthRouter(omniAuth, limits ? { bodyLimit: limits.bodyBytes.auth } : {});
+    session = (req, res) => omniAuth.getSessionForRequest(req, res);
+    accountIdCheck = isAccountId;
+  })();
+}
+// Middleware, auth router, owner identity and routes are assembled by createApp (./app).
+const app = createApp({
+  runtime,
+  dataConfig: CONFIG,
+  storage,
+  ownerResolver,
+  ...(authMount ? { authMount } : {}),
+  ...(limits ? { limits } : {}),
 });
 
-// Health check
-app.get("/api/health", (_req, res) => {
-  res.json({
-    success: true,
-    message: "OMNI backend is healthy!",
+// Start server (hosted: only after the account database matches the auth library's schema)
+startupChecks
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`OMNI server running at http://localhost:${PORT}`);
+      console.log(
+        `Data root: ${CONFIG.sandbox ? `${CONFIG.root} (SANDBOX)` : "default location"}`
+      );
+    });
+  })
+  .catch((error: unknown) => {
+    console.error(`Refusing to start: ${error instanceof Error ? error.message : "account database check failed."}`);
+    process.exit(1);
   });
-});
-
-// Create a new document
-app.post("/api/documents", async (req, res) => {
-  try {
-    const now = new Date().toISOString();
-
-    const document = OmniDocumentSchema.parse({
-      id: randomUUID(),
-      title: req.body.title || "Untitled document",
-      schemaVersion: 1,
-      createdAt: now,
-      updatedAt: now,
-      blocks: [],
-      relationships: [],
-      views: {},
-    });
-
-    await ensureStorage();
-
-    await writeJsonAtomic(getDocumentPath(document.id), document);
-
-    res.status(201).json({
-      success: true,
-      document,
-    });
-  } catch (error) {
-    console.error("Create document error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to create document.",
-    });
-  }
-});
-
-// List all documents
-app.get("/api/documents", async (_req, res) => {
-  try {
-    await ensureStorage();
-
-    const files = await readdir(STORAGE_DIR);
-    const documents = [];
-
-    for (const file of files) {
-      if (!file.endsWith(".json")) continue;
-
-      try {
-        const content = await readFile(
-          path.join(STORAGE_DIR, file),
-          "utf-8"
-        );
-
-        documents.push(OmniDocumentSchema.parse(JSON.parse(content)));
-      } catch (error) {
-        console.error(`Unable to read ${file}:`, error);
-      }
-    }
-
-    res.json({
-      success: true,
-      documents,
-    });
-  } catch (error) {
-    console.error("List documents error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to retrieve documents.",
-    });
-  }
-});
-
-// Retrieve one document
-app.get("/api/documents/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!isValidId(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid document ID.",
-      });
-    }
-
-    const content = await readFile(getDocumentPath(id), "utf-8");
-    const document = OmniDocumentSchema.parse(JSON.parse(content));
-
-    res.json({
-      success: true,
-      document,
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return res.status(404).json({
-        success: false,
-        message: "Document not found.",
-      });
-    }
-
-    console.error("Retrieve document error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to retrieve document.",
-    });
-  }
-});
-
-// Update and save a document
-app.put("/api/documents/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!isValidId(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid document ID.",
-      });
-    }
-
-    const existingContent = await readFile(
-      getDocumentPath(id),
-      "utf-8"
-    );
-
-    const existingDocument = OmniDocumentSchema.parse(
-      JSON.parse(existingContent)
-    );
-
-    if (req.body.id !== id) {
-      return res.status(400).json({
-        success: false,
-        message: "Document ID does not match.",
-      });
-    }
-
-    const document = OmniDocumentSchema.parse({
-      ...req.body,
-      createdAt: existingDocument.createdAt,
-      updatedAt: new Date().toISOString(),
-    });
-
-    await writeJsonAtomic(getDocumentPath(id), document);
-
-    res.json({
-      success: true,
-      message: "Document saved successfully.",
-      document,
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return res.status(404).json({
-        success: false,
-        message: "Document not found.",
-      });
-    }
-
-    console.error("Save document error:", error);
-
-    res.status(400).json({
-      success: false,
-      message: "Unable to save document.",
-    });
-  }
-});
-
-
-/* Delete a document */
-app.delete("/api/documents/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!isValidId(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid document ID.",
-      });
-    }
-
-    await unlink(getDocumentPath(id));
-
-    res.json({
-      success: true,
-      message: "Document deleted successfully.",
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return res.status(404).json({
-        success: false,
-        message: "Document not found.",
-      });
-    }
-
-    console.error("Delete document error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Unable to delete document.",
-    });
-  }
-});
-
-
-// Start server
-app.listen(PORT, () => {
-  console.log(`OMNI server running at http://localhost:${PORT}`);
-});

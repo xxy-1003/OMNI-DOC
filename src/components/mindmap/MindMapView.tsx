@@ -5,18 +5,43 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ContentBlock, Relationship } from "../../core/document";
+import {
+  blocksForView,
+  canConnect,
+  connectTypes,
+  hiddenBlockCount,
+  hiddenLinkCount,
+  relationshipsForView,
+  type Relationship,
+} from "../../core/document";
+import { linkedBlockIds } from "../../core/views";
 import { useDocumentStore } from "../../store/documentStore";
+import { useSelectionStore } from "../../store/selectionStore";
 import { blockLabel, blockTypeClass, isInlineEditable } from "../shared/blockUtils";
+import { isNodeClick, selectNodeFromGesture, clearSelectionOnEscape } from "./selectionHandlers";
+import "../shared/selection.css";
+import { WelcomePanel } from "../shell/WelcomePanel";
+import { EmptyViewState } from "../shared/EmptyViewState";
+import { ExtractButton, ExtractProposalPanel } from "../shared/ExtractProposalPanel";
+import { improveWithAI, runExtraction } from "../../store/extractActions";
+import { addManually } from "../shared/emptyViewActions";
+import { useNodeEdit } from "../shared/useNodeEdit";
+import { SvgLinkBadge } from "../shared/LinkStatusBadge";
+import { NodeInspector } from "../shared/NodeInspector";
+import { parseInline, renderSvg } from "../../core/format/inline";
+import { linkStatus } from "../../core/views/linkStatus";
+import {
+  computeMindMapLayout,
+  wrapFormattedLabel,
+  MM_NODE_H as NODE_H,
+  MM_NODE_W as NODE_W,
+  type MindMapPos as NodePos,
+} from "./mindmapModel";
+import { addChildNode, clearMindMapPositions, deleteMindMapNode } from "./mindmapActions";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-interface NodePos {
-  x: number;
-  y: number;
-}
 
 interface DragState {
   blockId: string;
@@ -35,66 +60,27 @@ type ConnectState =
 // Constants
 // ---------------------------------------------------------------------------
 
-const NODE_W = 140;
-const NODE_H = 44;
-const CANVAS_W = 1200;
-const CANVAS_H = 800;
+const MIN_CANVAS_W = 1200;
+const MIN_CANVAS_H = 800;
+const CANVAS_PAD = 24;
+const LINE_H = 14;
 
-// Relationship types shown as primary in Mind Map (others preserved, dimmed)
-const PRIMARY_TYPES = new Set<Relationship["type"]>(["parent-child", "related"]);
-
-// ---------------------------------------------------------------------------
-// Auto-layout: radial around the first block
-// ---------------------------------------------------------------------------
-
-function radialLayout(
-  blockIds: string[],
-  existing: Record<string, NodePos>
-): Record<string, NodePos> {
-  const positions: Record<string, NodePos> = {};
-  let unplaced = blockIds.filter((id) => !existing[id]);
-
-  for (const id of blockIds) {
-    if (existing[id]) positions[id] = existing[id];
-  }
-
-  if (unplaced.length === 0) return positions;
-
-  const cx = CANVAS_W / 2;
-  const cy = CANVAS_H / 2;
-
-  const root = unplaced[0];
-  unplaced = unplaced.slice(1);
-  positions[root] = { x: cx - NODE_W / 2, y: cy - NODE_H / 2 };
-
-  const RING_RADIUS = [180, 340, 500];
-  const perRing = [6, 10, 16];
-  let ring = 0;
-  let placed = 0;
-
-  for (const id of unplaced) {
-    const r = RING_RADIUS[Math.min(ring, RING_RADIUS.length - 1)];
-    const count = perRing[Math.min(ring, perRing.length - 1)];
-    const angle = (placed % count) * ((2 * Math.PI) / count);
-    positions[id] = {
-      x: cx + r * Math.cos(angle) - NODE_W / 2,
-      y: cy + r * Math.sin(angle) - NODE_H / 2,
-    };
-    placed++;
-    if (placed % count === 0) {
-      ring++;
-      placed = 0;
-    }
-  }
-
-  return positions;
-}
+// Relationship types the Mind Map offers and shows as primary (others are kept, dimmed)
+const PRIMARY_TYPES = new Set<Relationship["type"]>(connectTypes("mindmap"));
 
 // ---------------------------------------------------------------------------
-// SVG edge path (quadratic bezier)
+// SVG edge path (cubic bezier). Tree edges leave the right side and enter the left side.
 // ---------------------------------------------------------------------------
 
 function edgePath(src: NodePos, tgt: NodePos): string {
+  if (tgt.x >= src.x + NODE_W) {
+    const sx = src.x + NODE_W;
+    const sy = src.y + NODE_H / 2;
+    const tx = tgt.x;
+    const ty = tgt.y + NODE_H / 2;
+    const mx = (sx + tx) / 2;
+    return `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
+  }
   const sx = src.x + NODE_W / 2;
   const sy = src.y + NODE_H / 2;
   const tx = tgt.x + NODE_W / 2;
@@ -110,54 +96,58 @@ function edgePath(src: NodePos, tgt: NodePos): string {
 export function MindMapView() {
   const document = useDocumentStore((s) => s.document);
   const documents = useDocumentStore((s) => s.documents);
-  const addContentBlock = useDocumentStore((s) => s.addContentBlock);
-  const updateContentBlock = useDocumentStore((s) => s.updateContentBlock);
-  const deleteContentBlock = useDocumentStore((s) => s.deleteContentBlock);
   const addRelationship = useDocumentStore((s) => s.addRelationship);
   const deleteRelationship = useDocumentStore((s) => s.deleteRelationship);
   const setNodePositionStore = useDocumentStore((s) => s.setNodePosition);
-  const setViewNodePositions = useDocumentStore((s) => s.setViewNodePositions);
 
   const isDocumentSaved = documents.some((d) => d.id === document.id);
+  const selectedBlockIds = useSelectionStore((s) => s.selectedBlockIds);
 
-  // ---------------------------------------------------------------------------
-  // Fix 6: Use actual block IDs in docKey so replacing a block (delete + add
-  // = same count) or reopening with same block count triggers a position reset.
-  // ---------------------------------------------------------------------------
-  const docKey = `${document.id}:${document.blocks.map((b) => b.id).join(",")}:${JSON.stringify(document.views.mindMap?.nodePositions ?? {})}`;
+  // This view shows the concept nodes, and the links between them. Blocks that other views own
+  // (text, tables, steps) are kept in the document and are not drawn here.
+  const nodes = useMemo(() => blocksForView(document, "mindmap"), [document]);
+  const edges = useMemo(() => relationshipsForView(document, "mindmap"), [document]);
+  const hiddenLinks = useMemo(() => hiddenLinkCount(document, "mindmap"), [document]);
+  const hiddenBlocks = hiddenBlockCount(document, "mindmap");
+  const linked = useMemo(() => linkedBlockIds(selectedBlockIds, document), [selectedBlockIds, document]);
+  // Link statuses are computed from the document each time and never stored.
+  const statuses = useMemo(() => new Map(nodes.map((b) => [b.id, linkStatus(b, document)] as const)), [nodes, document]);
+  const inspected = selectedBlockIds.length === 1 ? nodes.find((b) => b.id === selectedBlockIds[0] && b.origin) : undefined;
+  const selectedNode = selectedBlockIds.length === 1 ? nodes.find((b) => b.id === selectedBlockIds[0]) : undefined;
 
-  const basePositions = useMemo(() => {
-    const saved = document.views.mindMap?.nodePositions ?? {};
-    return radialLayout(
-      document.blocks.map((b) => b.id),
-      saved
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docKey]);
+  // Collapsed subtrees are UI state only. Nothing is written to the document.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  // Position of the node being dragged. It is saved when the drag ends.
+  const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const [positions, setPositions] = useState<Record<string, NodePos>>(basePositions);
-  const positionsRef = useRef<Record<string, NodePos>>(basePositions);
-
-  const syncedDocKey = useRef(docKey);
-  useEffect(() => {
-    if (syncedDocKey.current !== docKey) {
-      syncedDocKey.current = docKey;
-      setPositions(basePositions);
-      positionsRef.current = basePositions;
-    }
-  }, [docKey, basePositions]);
-
-  // Keep ref current for drag handler
+  const savedPositions = document.views.mindMap?.nodePositions;
+  const layout = useMemo(
+    () =>
+      computeMindMapLayout(
+        nodes.map((b) => b.id),
+        edges.filter((r) => r.type === "parent-child"),
+        savedPositions,
+        collapsed
+      ),
+    [nodes, edges, savedPositions, collapsed]
+  );
+  const positions = useMemo(
+    () => (dragPos && layout.positions[dragPos.id] ? { ...layout.positions, [dragPos.id]: { x: dragPos.x, y: dragPos.y } } : layout.positions),
+    [layout, dragPos]
+  );
+  const positionsRef = useRef<Record<string, NodePos>>(positions);
   useEffect(() => {
     positionsRef.current = positions;
   }, [positions]);
+
+  const visibleNodes = useMemo(() => nodes.filter((b) => positions[b.id]), [nodes, positions]);
+  const canvasW = Math.max(MIN_CANVAS_W, ...Object.values(positions).map((p) => p.x + NODE_W + CANVAS_PAD * 2));
+  const canvasH = Math.max(MIN_CANVAS_H, ...Object.values(positions).map((p) => p.y + NODE_H + CANVAS_PAD * 2));
 
   // ---------------------------------------------------------------------------
   // Local UI state
   // ---------------------------------------------------------------------------
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState("");
   const [connectState, setConnectState] = useState<ConnectState>({ phase: "idle" });
   const [connectType, setConnectType] = useState<Relationship["type"]>("related");
   const [connectLabel, setConnectLabel] = useState("");
@@ -165,22 +155,39 @@ export function MindMapView() {
   const [localError, setLocalError] = useState<string | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
+  // Node text edits live in the pending-edit registry, like Text drafts.
+  const { editingId, editDraft, startEdit, setEditDraft, commitEdit, cancelEdit } = useNodeEdit(
+    "mindmap",
+    document.id,
+    setLocalError
+  );
+
   // ---------------------------------------------------------------------------
-  // Fix 6: Reset connect/edit/selection state when the document ID changes.
+  // Reset connect/edit/selection/collapse state when the document ID changes.
   // ---------------------------------------------------------------------------
   const prevDocId = useRef(document.id);
   useEffect(() => {
     if (prevDocId.current !== document.id) {
       prevDocId.current = document.id;
       setConnectState({ phase: "idle" });
-      setEditingId(null);
-      setEditDraft("");
+      cancelEdit();
       setSelectedEdgeId(null);
       setLocalError(null);
       setConnectLabel("");
+      setCollapsed(new Set());
+      setDragPos(null);
       dragRef.current = null;
     }
-  }, [document.id]);
+  }, [document.id, cancelEdit]);
+
+  const toggleCollapsed = useCallback((id: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Drag handlers
@@ -189,9 +196,9 @@ export function MindMapView() {
   const onNodePointerDown = useCallback(
     (e: React.PointerEvent<SVGGElement>, blockId: string) => {
       if (connectState.phase !== "idle") return;
-      // Fix 6: Don't start a drag when an inline edit is active on this node.
+      // Don't start a drag when an inline edit is active.
       if (editingId !== null || useDocumentStore.getState().isLoading) return;
-      if ((e.target as Element).closest(".graph-node__delete-btn")) return;
+      if ((e.target as Element).closest(".graph-node__delete-btn, .mm-collapse-btn")) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       const pos = positionsRef.current[blockId] ?? { x: 0, y: 0 };
       dragRef.current = {
@@ -208,62 +215,72 @@ export function MindMapView() {
   const onPointerMove = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const dx = e.clientX - drag.startMouseX;
-    const dy = e.clientY - drag.startMouseY;
-    const next = {
-      ...positionsRef.current,
-      [drag.blockId]: { x: drag.startNodeX + dx, y: drag.startNodeY + dy },
-    };
-    positionsRef.current = next;
-    setPositions(next);
+    setDragPos({
+      id: drag.blockId,
+      x: drag.startNodeX + (e.clientX - drag.startMouseX),
+      y: drag.startNodeY + (e.clientY - drag.startMouseY),
+    });
   }, []);
 
-  const onPointerUp = useCallback(() => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    dragRef.current = null;
-    const pos = positionsRef.current[drag.blockId];
-    if (pos && isDocumentSaved) {
-      setNodePositionStore("mindMap", drag.blockId, pos).catch((error: unknown) => {
-        setLocalError(error instanceof Error ? error.message : "Failed to save position.");
-      });
-    }
-  }, [isDocumentSaved, setNodePositionStore]);
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      const moved = Math.hypot(e.clientX - drag.startMouseX, e.clientY - drag.startMouseY);
+      if (isNodeClick(moved)) {
+        // A click, not a drag: apply the selection gesture. No position is saved.
+        setDragPos(null);
+        selectNodeFromGesture(drag.blockId, {
+          shift: e.shiftKey,
+          ctrlOrMeta: e.ctrlKey || e.metaKey,
+        });
+        return;
+      }
+      // Only a dragged node gets a saved position.
+      const pos = positionsRef.current[drag.blockId];
+      if (pos && isDocumentSaved) {
+        setNodePositionStore("mindMap", drag.blockId, pos).catch((error: unknown) => {
+          setLocalError(error instanceof Error ? error.message : "Failed to save position.");
+        });
+      }
+      setDragPos(null);
+    },
+    [isDocumentSaved, setNodePositionStore]
+  );
 
   // ---------------------------------------------------------------------------
-  // Add block
+  // Add child / add node
   // ---------------------------------------------------------------------------
 
-  const handleAddNode = async () => {
+  const handleAddChild = async () => {
     if (!isDocumentSaved) return;
-    await addContentBlock("concept", "New concept").catch((error: unknown) => {
-      setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+    if (!selectedNode) {
+      setLocalError("Select one node first, then choose Add child.");
+      return;
+    }
+    const result = await addChildNode(selectedNode.id);
+    if (!result.ok) {
+      setLocalError(result.error);
+      return;
+    }
+    // Show the new child: a collapsed parent is expanded.
+    setCollapsed((prev) => {
+      if (!prev.has(selectedNode.id)) return prev;
+      const next = new Set(prev);
+      next.delete(selectedNode.id);
+      return next;
     });
   };
 
   // ---------------------------------------------------------------------------
-  // Edit block (inline; string content only)
+  // Delete a node. Its children are attached to its parent first, so the map stays connected.
+  // Only the node itself is removed: original text and blocks of other views are never touched.
   // ---------------------------------------------------------------------------
 
-  const startEdit = (block: ContentBlock) => {
-    if (!isInlineEditable(block)) return;
-    setEditingId(block.id);
-    setEditDraft(typeof block.content === "string" ? block.content : "");
-  };
-
-  // Fix 6: Guard against double-commit (onBlur + Enter both fire).
-  const commitInProgress = useRef(false);
-  const commitEdit = async () => {
-    if (commitInProgress.current) return;
-    commitInProgress.current = true;
-    if (editingId && editDraft.trim()) {
-      await updateContentBlock(editingId, { content: editDraft }).catch((error: unknown) => {
-        setLocalError(error instanceof Error ? error.message : "Failed to save node.");
-      });
-    }
-    setEditingId(null);
-    setEditDraft("");
-    commitInProgress.current = false;
+  const handleDeleteNode = async (blockId: string) => {
+    const result = await deleteMindMapNode(blockId);
+    if (!result.ok) setLocalError(result.error);
   };
 
   // ---------------------------------------------------------------------------
@@ -282,6 +299,19 @@ export function MindMapView() {
         setLocalError("Cannot connect a node to itself.");
         return;
       }
+      const sourceNode = nodes.find((b) => b.id === connectState.sourceId);
+      const targetNode = nodes.find((b) => b.id === blockId);
+      const allowed =
+        sourceNode && targetNode ? canConnect(sourceNode, targetNode, connectType, "mindmap") : null;
+      if (!allowed || !allowed.ok) {
+        setConnectState({ phase: "idle" });
+        setLocalError(
+          allowed && allowed.reason === "type-not-offered"
+            ? "The Mind Map does not offer that connection type."
+            : "Only Mind Map nodes can be connected here."
+        );
+        return;
+      }
       const result = await addRelationship(
         connectState.sourceId,
         blockId,
@@ -298,23 +328,21 @@ export function MindMapView() {
   };
 
   // ---------------------------------------------------------------------------
-  // Fix 5: Keyboard shortcuts
+  // Keyboard shortcuts
   // - Escape always fires (global reset).
   // - Delete/Backspace is guarded against editable targets so it doesn't
   //   fire while typing in toolbar inputs or the inline node editor.
-  // - Handler is not async; promise errors are caught via .catch().
   // ---------------------------------------------------------------------------
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (clearSelectionOnEscape(e.key)) {
         setConnectState({ phase: "idle" });
-        setEditingId(null);
+        cancelEdit();
         setSelectedEdgeId(null);
         return;
       }
 
-      // Guard: don't intercept Delete/Backspace while typing in any input
       const tag = (e.target as HTMLElement).tagName.toLowerCase();
       const isEditable =
         tag === "input" ||
@@ -335,7 +363,7 @@ export function MindMapView() {
         }
       }
     },
-    [selectedEdgeId, deleteRelationship]
+    [selectedEdgeId, deleteRelationship, cancelEdit]
   );
 
   useEffect(() => {
@@ -344,21 +372,14 @@ export function MindMapView() {
   }, [handleKeyDown]);
 
   // ---------------------------------------------------------------------------
-  // Auto-layout reset
+  // Auto-layout: removes the saved positions of the Mind Map nodes. The tree layout shows again.
   // ---------------------------------------------------------------------------
 
   const handleAutoLayout = async () => {
-    const freshPositions = radialLayout(
-      document.blocks.map((b) => b.id),
-      {}
-    );
-    setPositions(freshPositions);
-    positionsRef.current = freshPositions;
-    if (isDocumentSaved) {
-      await setViewNodePositions("mindMap", freshPositions).catch((error: unknown) => {
-        setLocalError(error instanceof Error ? error.message : "Failed to save layout.");
-      });
-    }
+    setDragPos(null);
+    if (!isDocumentSaved) return;
+    const result = await clearMindMapPositions();
+    if (!result.ok) setLocalError(result.error);
   };
 
   // ---------------------------------------------------------------------------
@@ -367,20 +388,26 @@ export function MindMapView() {
 
   if (!isDocumentSaved) {
     return (
-      <div className="view-empty">
-        <p>Create or open a document to use Mind Map view.</p>
-      </div>
+      <WelcomePanel viewName="Mind Map" />
     );
   }
 
-  if (document.blocks.length === 0) {
+  if (nodes.length === 0) {
     return (
-      <div className="view-empty">
-        <p>No blocks yet.</p>
-        <button className="btn" onClick={handleAddNode}>
-          Add first node
-        </button>
-      </div>
+      <>
+        <EmptyViewState
+          view="mindmap"
+          document={document}
+          onExtract={() => runExtraction("mindmap")}
+          onImproveWithAI={() => void improveWithAI("mindmap")}
+          onAddManually={() => {
+            addManually("mindmap").catch((error: unknown) => {
+              setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+            });
+          }}
+        />
+        <ExtractProposalPanel view="mindmap" />
+      </>
     );
   }
 
@@ -388,7 +415,21 @@ export function MindMapView() {
     <div className="mindmap-view">
       {/* Toolbar */}
       <div className="graph-toolbar">
-        <button className="btn btn--sm" onClick={handleAddNode}>
+        <button
+          className="btn btn--sm"
+          title="Add a child under the selected node"
+          onClick={() => void handleAddChild()}
+        >
+          + Add child
+        </button>
+        <button
+          className="btn btn--sm"
+          onClick={() => {
+            addManually("mindmap").catch((error: unknown) => {
+              setLocalError(error instanceof Error ? error.message : "Failed to save node.");
+            });
+          }}
+        >
           + Add node
         </button>
 
@@ -405,10 +446,11 @@ export function MindMapView() {
                 }
                 className="toolbar-select"
               >
-                <option value="parent-child">Parent → Child</option>
-                <option value="related">Related</option>
-                <option value="next">Next</option>
-                <option value="branch">Branch</option>
+                {connectTypes("mindmap").map((type) => (
+                  <option key={type} value={type}>
+                    {type === "parent-child" ? "Parent → Child" : "Related"}
+                  </option>
+                ))}
               </select>
             </label>
             {connectType === "branch" && (
@@ -422,7 +464,7 @@ export function MindMapView() {
             <button
               className="btn btn--sm"
               onClick={() => {
-                if (document.blocks.length < 2) {
+                if (nodes.length < 2) {
                   setLocalError("Need at least 2 nodes to connect.");
                   return;
                 }
@@ -449,11 +491,11 @@ export function MindMapView() {
 
         <span className="toolbar-divider" />
 
-        <button className="btn btn--sm btn--ghost" onClick={handleAutoLayout}>
+        <ExtractButton view="mindmap" />
+        <button className="btn btn--sm btn--ghost" onClick={() => void handleAutoLayout()}>
           Auto-layout
         </button>
 
-        {/* Fix 5: Use .catch() instead of async onClick to handle errors. */}
         {selectedEdgeId && (
           <button
             className="btn btn--sm btn--danger"
@@ -471,6 +513,8 @@ export function MindMapView() {
           </button>
         )}
       </div>
+
+      <ExtractProposalPanel view="mindmap" />
 
       {localError && (
         <div className="graph-error" role="alert">
@@ -496,11 +540,14 @@ export function MindMapView() {
       {/* SVG Canvas */}
       <svg
         className="graph-canvas"
-        width={CANVAS_W}
-        height={CANVAS_H}
+        width={canvasW}
+        height={canvasH}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onClick={() => setSelectedEdgeId(null)}
+        onClick={() => {
+          setSelectedEdgeId(null);
+          useSelectionStore.getState().clearSelection();
+        }}
       >
         <defs>
           <marker
@@ -525,8 +572,9 @@ export function MindMapView() {
           </marker>
         </defs>
 
+        <g transform={`translate(${CANVAS_PAD}, ${CANVAS_PAD})`}>
         {/* Edges */}
-        {document.relationships.map((rel) => {
+        {edges.map((rel) => {
           const src = positions[rel.sourceBlockId];
           const tgt = positions[rel.targetBlockId];
           if (!src || !tgt) return null;
@@ -579,7 +627,7 @@ export function MindMapView() {
                   y={midY}
                   className="graph-edge-label"
                 >
-                  {rel.label}
+                  {renderSvg(parseInline(rel.label))}
                 </text>
               )}
             </g>
@@ -587,20 +635,27 @@ export function MindMapView() {
         })}
 
         {/* Nodes */}
-        {document.blocks.map((block) => {
+        {visibleNodes.map((block) => {
           const pos = positions[block.id];
-          if (!pos) return null;
 
           const isEditing = editingId === block.id;
           const isConnectSource =
             connectState.phase === "selectTarget" &&
             connectState.sourceId === block.id;
           const isConnecting = connectState.phase !== "idle";
+          // blockLabel shortens long text for display; wrapping and hover use the full string.
+          const fullLabel = typeof block.content === "string" ? block.content : blockLabel(block);
+          const lines = wrapFormattedLabel(fullLabel);
+          const firstY = NODE_H / 2 - ((lines.length - 1) * LINE_H) / 2 - 2;
+          const canCollapse = layout.hasChildren.has(block.id);
+          const hiddenUnder = layout.hiddenCounts.get(block.id) ?? 0;
 
           return (
             <g
               key={block.id}
               className={`graph-node ${blockTypeClass(block.type)}${
+                selectedBlockIds.includes(block.id) ? " is-block-selected" : ""
+              }${linked.has(block.id) ? " is-block-linked" : ""}${
                 isConnectSource ? " graph-node--connect-source" : ""
               }${isConnecting ? " graph-node--connectable" : ""}`}
               transform={`translate(${pos.x}, ${pos.y})`}
@@ -615,6 +670,12 @@ export function MindMapView() {
               }}
               style={{ cursor: isConnecting ? "crosshair" : "grab" }}
             >
+              {/* Full text on hover; structured blocks add a note. */}
+              <title>
+                {isInlineEditable(block)
+                  ? fullLabel
+                  : `${fullLabel}\n${block.type} — structured content (not inline-editable)`}
+              </title>
               <rect
                 width={NODE_W}
                 height={NODE_H}
@@ -639,35 +700,30 @@ export function MindMapView() {
                     onBlur={commitEdit}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") commitEdit();
-                      if (e.key === "Escape") {
-                        setEditingId(null);
-                        setEditDraft("");
-                      }
+                      if (e.key === "Escape") cancelEdit();
                     }}
                   />
                 </foreignObject>
               ) : (
                 <text
                   x={NODE_W / 2}
-                  y={NODE_H / 2}
-                  dominantBaseline="middle"
+                  y={firstY}
                   textAnchor="middle"
                   className="graph-node__label"
                 >
-                  {blockLabel(block)}
+                  {lines.map((line, i) => (
+                    <tspan key={i} x={NODE_W / 2} dy={i === 0 ? 0 : LINE_H}>
+                      {renderSvg(line)}
+                    </tspan>
+                  ))}
                 </text>
               )}
 
-              {/* Fix 5: Delete button uses .catch() instead of async onClick */}
               <g
                 className="graph-node__delete-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  deleteContentBlock(block.id).catch((err: unknown) => {
-                    setLocalError(
-                      err instanceof Error ? err.message : "Failed to delete node."
-                    );
-                  });
+                  void handleDeleteNode(block.id);
                 }}
               >
                 <circle
@@ -687,23 +743,54 @@ export function MindMapView() {
                 </text>
               </g>
 
+              {canCollapse && (
+                <g
+                  className="mm-collapse-btn"
+                  style={{ cursor: "pointer" }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleCollapsed(block.id);
+                  }}
+                >
+                  <title>{hiddenUnder > 0 ? `Expand (${hiddenUnder} hidden)` : "Collapse"}</title>
+                  <circle cx={NODE_W} cy={NODE_H / 2} r={10} fill="#fff" stroke="#6366f1" />
+                  <text
+                    x={NODE_W}
+                    y={NODE_H / 2}
+                    dominantBaseline="middle"
+                    textAnchor="middle"
+                    fontSize={10}
+                    fill="#6366f1"
+                  >
+                    {hiddenUnder > 0 ? `+${hiddenUnder}` : "−"}
+                  </text>
+                </g>
+              )}
+
+              <SvgLinkBadge status={statuses.get(block.id) ?? "authored"} x={NODE_W - 6} y={NODE_H - 5} />
+
               {/* Block type badge */}
               <text x={6} y={NODE_H - 5} className="graph-node__type-badge">
                 {block.type}
               </text>
-
-              {/* Tooltip for structured-content blocks */}
-              {!isInlineEditable(block) && (
-                <title>{`${block.type} — structured content (not inline-editable)`}</title>
-              )}
             </g>
           );
         })}
+        </g>
       </svg>
 
+      {inspected && <NodeInspector blockId={inspected.id} view="mindmap" />}
+
       <p className="graph-hint-footer">
-        Drag to move · Double-click to edit text nodes · "Connect nodes" to draw edges · Delete removes selected edge
+        Drag to move · Double-click to edit text nodes · Select a node and "Add child" · "Connect nodes" to draw edges · Delete removes selected edge
       </p>
+      {(hiddenLinks > 0 || hiddenBlocks > 0) && (
+        <p className="graph-hint-footer mindmap-hidden-note">
+          {hiddenBlocks > 0 && `${hiddenBlocks} other block${hiddenBlocks === 1 ? "" : "s"} (text, tables, steps) kept in their own views. `}
+          {hiddenLinks > 0 && `${hiddenLinks} link${hiddenLinks === 1 ? "" : "s"} to other views hidden here.`}
+        </p>
+      )}
     </div>
   );
 }

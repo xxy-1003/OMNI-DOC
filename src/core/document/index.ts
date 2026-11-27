@@ -2,3 +2,8 @@ export * from "./types";
 export * from "./schema";
 export * from "./createDocument";
 export * from "./operations";
+export * from "./changeSet";
+export * from "./proposal";
+export * from "./ownership";
+export * from "./provenance";
+export * from "./freshness";

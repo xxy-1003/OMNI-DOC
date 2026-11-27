@@ -89,6 +89,42 @@ export function hasPendingEdits(): boolean {
   return pending.size > 0;
 }
 
+/** Registry key of a Mind Map / Flowchart node draft. */
+export function nodeDraftKey(documentId: string, blockId: string): string {
+  return `node:${documentId}:${blockId}`;
+}
+
+/**
+ * Block ids of `documentId` that have a pending draft, from Mind Map / Flowchart node keys
+ * (`node:<doc>:<block>`) and Text block keys (`text:<doc>:<block>`). A kept older draft
+ * (`...#preserved-N`) counts. Grid drafts are keyed per document (`grid:<doc>`), not per block,
+ * so they are not listed. Read-only; used to exclude such blocks from an explicit update.
+ */
+export function listPendingDraftBlockIds(documentId: string): string[] {
+  const ids = new Set<string>();
+  for (const key of pending.keys()) {
+    const base = key.replace(/#preserved-\d+$/, "");
+    for (const prefix of ["node:", "text:"]) {
+      const head = `${prefix}${documentId}:`;
+      if (base.startsWith(head)) ids.add(base.slice(head.length));
+    }
+  }
+  return [...ids];
+}
+
+export function hasPendingDraft(documentId: string, blockId: string): boolean {
+  return listPendingDraftBlockIds(documentId).includes(blockId);
+}
+
+/** True when the Grid editor of `documentId` has a pending draft (key `grid:<doc>`, kept older drafts included). */
+export function hasPendingGridDraft(documentId: string): boolean {
+  const key = `grid:${documentId}`;
+  for (const k of pending.keys()) {
+    if (k.replace(/#preserved-\d+$/, "") === key) return true;
+  }
+  return false;
+}
+
 /**
  * Try to commit every pending draft into the store. Every draft is attempted
  * even if another fails; successful entries are removed, failed entries are

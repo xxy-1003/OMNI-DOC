@@ -1,0 +1,194 @@
+/* ===== Account screens, menu and banner (T13.22). Colour tokens come from omni.css. ===== */
+.auth-app-wrap {
+  display: contents;
+}
+.auth-app-wrap[hidden] {
+  display: none;
+}
+.auth-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+}
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.auth-card {
+  width: min(420px, 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-card__brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+.auth-card__title {
+  margin: 0;
+  font-size: 20px;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-form__row {
+  display: flex;
+  gap: 8px;
+}
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.auth-field label {
+  font-size: 13px;
+}
+.auth-field input {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
+}
+.auth-field input:focus-visible,
+.auth-check input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.auth-field__hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.auth-notice {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-2);
+}
+.auth-notice__heading {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.auth-notice__text,
+.auth-notice__terms {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.auth-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+.auth-message {
+  margin: 0;
+  font-size: 13px;
+}
+.auth-message--error {
+  color: var(--color-danger);
+}
+.auth-message--info {
+  color: var(--color-text);
+}
+.auth-links {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.auth-links a {
+  color: var(--color-accent-2);
+}
+.account-menu__popover {
+  min-width: 240px;
+}
+.account-menu__email {
+  margin: 0 0 8px;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.auth-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-warn);
+  font-size: 13px;
+}
+.auth-banner__note {
+  color: var(--color-text-muted);
+}
+
+/* AI privacy notice dialog (T13.8) */
+.notice-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+.notice-dialog {
+  max-width: 440px;
+  width: 100%;
+  padding: 18px 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+.notice-dialog__title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.notice-dialog__text,
+.notice-dialog__links {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.notice-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.notice-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}

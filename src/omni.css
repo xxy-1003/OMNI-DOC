@@ -50,8 +50,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 16px;
-  height: 48px;
+  padding: 4px 16px;
+  row-gap: 6px;
+  min-height: 48px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
@@ -67,7 +68,7 @@
 }
 
 .app-header__title {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
 }
 
@@ -80,7 +81,8 @@
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 4px;
-  max-width: 300px;
+  max-width: min(300px, 100%);
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -104,7 +106,22 @@
 /* Mode tabs */
 .mode-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
+}
+
+/* Narrow screens: the tabs take their own header row, and the scrollable views leave a constant
+   72px at the bottom (launcher height plus its 16px offset) so the collapsed chat launcher never
+   covers the last controls. The padding is static: it does not depend on the chat state (NR12.2). */
+@media (max-width: 768px) {
+  .app-header .mode-tabs {
+    order: 10;
+    flex: 1 0 100%;
+  }
+  .app-main .text-scroll,
+  .app-main .grid-scroll {
+    padding-bottom: 72px;
+  }
 }
 
 .mode-tab {
@@ -171,8 +188,25 @@
 
 .app-main {
   flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   position: relative;
+  /* A column, so the controls above the view (the "Update all unedited" pill) take their own height
+     and the view takes the rest. Without it the view is height:100% below the pill and .app-main
+     scrolls by the pill's height. */
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main > * {
+  flex: 0 0 auto;
+}
+
+/* The view itself is the last child of the main area. */
+.app-main > :last-child {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* Docs sidebar */
@@ -501,82 +535,17 @@
   dominant-baseline: middle;
   pointer-events: none;
   user-select: none;
+  /* A halo in the canvas colour keeps the edge line from striking through the label. */
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .graph-edge-label--dim {
   fill: var(--color-text-muted);
   opacity: 0.5;
   font-size: 9px;
-}
-
-/* ----- REPL ------------------------------------------------ */
-
-.repl-view {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: #0a0c10;
-  font-family: "JetBrains Mono", "Fira Mono", "Cascadia Code", Consolas, monospace;
-  font-size: 13px;
-  color: #c9d1d9;
-  cursor: text;
-}
-
-.repl-output {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.repl-line {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.repl-line__text {
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.6;
-}
-
-.repl-line--input .repl-line__text  { color: #79c0ff; }
-.repl-line--output .repl-line__text { color: #c9d1d9; }
-.repl-line--success .repl-line__text{ color: #56d364; }
-.repl-line--error .repl-line__text  { color: #ff7b72; }
-
-.repl-running { color: #8b949e; font-style: italic; }
-.repl-saving  { color: #f0883e; font-style: italic; }
-
-.repl-input-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid #21262d;
-  background: #0d1117;
-  flex-shrink: 0;
-}
-
-.repl-prompt {
-  color: #56d364;
-  font-weight: 700;
-  flex-shrink: 0;
-  user-select: none;
-}
-
-.repl-input {
-  flex: 1;
-  background: none;
-  border: none;
-  outline: none;
-  color: #c9d1d9;
-  font-family: inherit;
-  font-size: 13px;
-  caret-color: #56d364;
 }
 
 /* ----- Document controls ----------------------------------- */
@@ -677,7 +646,262 @@
   font-size: 13px;
 }
 
+/* Sandbox indicator (shown only when the backend reports sandbox mode) */
+.sandbox-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--color-warn);
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-warn);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
 .doc-controls__block-preview strong {
   color: var(--color-accent);
   flex-shrink: 0;
+}
+
+/* ===== Phase 2: new document, history menu, welcome panel ===== */
+.new-doc-control,
+.history-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+.header-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  min-width: 260px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.history-menu__popover {
+  left: auto;
+  right: 0;
+  width: min(420px, 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.docs-toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.new-doc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.new-doc-form__label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.new-doc-form__input {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 14px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+.new-doc-form__input:focus {
+  border-color: var(--color-accent);
+}
+.new-doc-form__actions {
+  display: flex;
+  gap: 8px;
+}
+.new-doc-form__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.docs-sidebar__new {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.docs-sidebar .new-doc-form {
+  margin-bottom: 10px;
+  padding: 8px;
+  background: var(--color-surface-2);
+  border-radius: 6px;
+}
+.docs-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.docs-sidebar__item > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.docs-sidebar__item .docs-sidebar__delete {
+  width: auto;
+  flex-shrink: 0;
+  padding: 4px 7px;
+  color: var(--color-text-muted);
+  background: none;
+  opacity: 0.6;
+}
+.docs-sidebar__item .docs-sidebar__delete:hover {
+  color: var(--color-danger);
+  background: var(--color-surface-2);
+  opacity: 1;
+}
+.docs-sidebar__item--active .docs-sidebar__delete {
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.history-list__intro,
+.history-list__status {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.history-list__error {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--color-danger);
+}
+.history-list__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.history-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--color-surface-2);
+  border-radius: 6px;
+}
+.history-list__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.history-list__when {
+  font-size: 13px;
+  color: var(--color-text);
+}
+.history-list__what {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-list__restore {
+  flex-shrink: 0;
+}
+
+.welcome-panel {
+  max-width: 560px;
+  margin: 32px auto;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: var(--color-text);
+}
+.welcome-panel__title {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.welcome-panel__text {
+  margin: 0 0 16px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+.welcome-panel__section {
+  margin-top: 16px;
+}
+.welcome-panel__heading {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+.welcome-panel__muted {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.welcome-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.welcome-panel__doc {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.welcome-panel__doc:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.welcome-panel__doc:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.welcome-panel__doc-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-panel__doc-meta {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+/* The app root centres text; the new popovers and panel read left to right. */
+.header-popover,
+.welcome-panel,
+.docs-sidebar .new-doc-form {
+  text-align: left;
+}
+/* Empty states and notes about blocks that belong to other views (Phase 4). */
+.view-empty p {
+  margin: 0;
+  max-width: 560px;
+  text-align: center;
+}
+.view-empty__note {
+  font-size: 13px;
+}
+.mindmap-hidden-note,
+.flowchart-hidden-note,
+.grid-hidden-note {
+  color: var(--color-text-muted);
 }

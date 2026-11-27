@@ -1,0 +1,34 @@
+{
+  "id": "fixture-legacy-list-string",
+  "title": "Legacy document (list stored as a string)",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-12T07:19:38.567Z",
+  "updatedAt": "2026-11-12T07:21:21.521Z",
+  "blocks": [
+    { "id": "legacy-1", "type": "heading", "content": "Introduction" },
+    {
+      "id": "legacy-2",
+      "type": "paragraph",
+      "content": "This document explores a topic. It provides an overview of the subject and introduces its key concepts."
+    },
+    { "id": "legacy-3", "type": "heading", "content": "Key Points" },
+    {
+      "id": "legacy-4",
+      "type": "list",
+      "content": "Overview of the topic\nImportant concepts and information\nPractical applications and examples\nPotential benefits and challenges"
+    },
+    { "id": "legacy-5", "type": "heading", "content": "Conclusion" },
+    {
+      "id": "legacy-6",
+      "type": "paragraph",
+      "content": "In conclusion, understanding this topic helps provide a foundation for further learning, discussion and practical application."
+    },
+    {
+      "id": "legacy-7",
+      "type": "paragraph",
+      "content": "AI editing request: Add a paragraph explaining how AI helps teachers save time and improve teaching efficiency."
+    }
+  ],
+  "relationships": [],
+  "views": {}
+}

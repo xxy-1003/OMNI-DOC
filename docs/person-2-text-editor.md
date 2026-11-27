@@ -97,14 +97,14 @@ failed-save status visible (see section 6).
 
 ## 4. Compatibility across views
 
-| Block type                          | Text view                                             | Mind Map / Flowchart            | REPL                         |
-|-------------------------------------|-------------------------------------------------------|---------------------------------|------------------------------|
-| heading (string, `level`)           | Editable, H1–H3                                       | Node, inline-editable           | add / update                 |
-| paragraph (string)                  | Editable                                              | Node, inline-editable           | add / update                 |
-| concept / process / decision (string)| Editable, with type badge (type preserved)           | Node, inline-editable           | add / update                 |
-| list (`string[]`, `ordered`)        | Editable bulleted / numbered list                     | Node, read-only label           | read-only (by design)        |
-| table (object)                      | Read-only preview; Grid view will edit it              | Node, read-only label           | read-only (by design)        |
-| content not matching its type       | Read-only raw view; optional repair with confirmation | Node (label from Person 3 util) | read-only                    |
+| Block type                          | Text view                                             | Mind Map / Flowchart            |
+|-------------------------------------|-------------------------------------------------------|---------------------------------|
+| heading (string, `level`)           | Editable, H1–H3                                       | Node, inline-editable           |
+| paragraph (string)                  | Editable                                              | Node, inline-editable           |
+| concept / process / decision (string)| Editable, with type badge (type preserved)           | Node, inline-editable           |
+| list (`string[]`, `ordered`)        | Editable bulleted / numbered list                     | Node, read-only label           |
+| table (object)                      | Read-only preview; Grid view will edit it              | Node, read-only label           |
+| content not matching its type       | Read-only raw view; optional repair with confirmation | Node (label from Person 3 util) |
 
 Type conversion rules (`src/core/document/blockConversion.ts`), always keeping
 the block ID, relationships and saved node positions:

@@ -1,0 +1,409 @@
+/* =========================================================
+   AI chat dock
+   Uses only the custom properties defined in omni.css.
+   ========================================================= */
+
+/* The dock floats over the page (out of the layout flow), so opening, closing or
+   resizing it never changes the size, scroll position or layout of any view. */
+.chat-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  color: var(--color-text);
+}
+
+.chat-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+.chat-launcher[hidden] {
+  display: none;
+}
+
+.chat-launcher:focus-visible {
+  outline: 2px solid var(--color-accent-2);
+  outline-offset: 2px;
+}
+
+.chat-launcher__badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.chat-launcher__dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-warn);
+}
+
+.chat-dock__window {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.chat-dock__window[hidden] {
+  display: none;
+}
+
+/* Narrow screens: a bottom sheet across the full width. */
+@media (max-width: 600px) {
+  .chat-dock--expanded {
+    left: 0;
+    right: 0;
+    bottom: 0;
+  }
+
+  .chat-dock__window {
+    width: 100%;
+    height: min(70vh, 560px);
+    border-radius: 12px 12px 0 0;
+    border-bottom: none;
+  }
+}
+
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid var(--color-border);
+  animation: chat-panel-open 160ms ease-out;
+}
+
+.chat-panel[hidden] {
+  display: none;
+}
+
+@keyframes chat-panel-open {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel {
+    animation: none;
+  }
+}
+
+.chat-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.chat-panel__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.chat-message {
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-2);
+  overflow-wrap: anywhere;
+}
+
+.chat-message--user {
+  align-self: flex-end;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.chat-message--assistant {
+  align-self: flex-start;
+}
+
+.chat-message--error {
+  align-self: flex-start;
+  border-color: var(--color-danger);
+}
+
+.chat-message__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat-message__notice {
+  margin: 6px 0 0;
+  color: var(--color-warn);
+  font-size: 13px;
+}
+
+.chat-message__change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.chat-message__summary {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.chat-message__deleted {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.chat-message__undone {
+  color: var(--color-success);
+  font-size: 13px;
+}
+
+.chat-message > .btn {
+  margin-top: 8px;
+}
+
+.chat-loading {
+  margin-top: 8px;
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.chat-conflict {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-warn);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+
+.chat-conflict__title {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.chat-conflict__list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-conflict__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.chat-conflict__confirm,
+.chat-conflict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-input-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 120px;
+  padding: 6px 10px;
+  resize: vertical;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.chat-input:focus-visible {
+  outline: 2px solid var(--color-accent-2);
+  outline-offset: 1px;
+}
+
+.chat-selection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.chat-selection-chip__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-selection-chip__clear:hover {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.chat-selection-chip__clear:focus-visible {
+  outline: 2px solid var(--color-accent-2);
+  outline-offset: 1px;
+}
+
+/* Shown while no saved document is open: Send is disabled and this says why. */
+.chat-input-hint {
+  margin: 0;
+  padding: 6px 12px 0;
+  font-size: 12px;
+  color: var(--color-warn);
+}
+.proposal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-size: 13px;
+}
+.proposal-card--pending {
+  border-color: var(--color-accent);
+}
+.proposal-card--failed {
+  border-color: var(--color-danger);
+}
+.proposal-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.proposal-card__status {
+  color: var(--color-text-muted);
+}
+.proposal-card__status--applied {
+  color: var(--color-success);
+}
+.proposal-card__status--failed {
+  color: var(--color-danger);
+}
+.proposal-card__lead,
+.proposal-card__counts,
+.proposal-card__line,
+.proposal-card__scope {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.proposal-card__list,
+.proposal-card__warnings {
+  margin: 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+.proposal-card__warnings,
+.proposal-card__risk--modifies-source,
+.proposal-card__risk--destructive {
+  color: var(--color-warn);
+}
+.proposal-card__risk {
+  margin: 0;
+}
+.proposal-card__stale,
+.proposal-card__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+.proposal-card__confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.proposal-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.legacy-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.proposal-card {
+  text-align: left;
+}

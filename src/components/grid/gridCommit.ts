@@ -22,17 +22,17 @@ import {
 } from "../../core/document/tableUtils";
 import { useDocumentStore } from "../../store/documentStore";
 import { commitBlockContent, rejectDraft, type CommitResult } from "../text/draftCommit";
-import { blockEditText, parseBlockEditText } from "./gridModel";
 
+/**
+ * What the Grid edits: a table cell or a column header. The Grid owns tables only, so there is no
+ * target for another owner's block (the old "block" target was retired with the block-list Grid).
+ */
 export type EditTarget =
-  | { kind: "block"; blockId: string }
   | { kind: "cell"; blockId: string; row: number; column: number; rows: number; columns: number }
   | { kind: "header"; blockId: string; column: number; rows: number; columns: number };
 
 export function targetKey(target: EditTarget): string {
   switch (target.kind) {
-    case "block":
-      return `block:${target.blockId}`;
     case "cell":
       return `cell:${target.blockId}:${target.row}:${target.column}`;
     case "header":
@@ -46,12 +46,40 @@ function latestBlock(documentId: string, blockId: string): ContentBlock | null {
   return document.blocks.find((b) => b.id === blockId) ?? null;
 }
 
+/**
+ * Commit a multi-cell change (clear a range, fill down) in ONE write.
+ *
+ * `edit` receives the LATEST canonical table and returns the next one, or null for "nothing to
+ * change". `shape` is the table size the user was looking at; if it differs now, the positions
+ * may point at other cells, so the change is rejected (nothing written). Unknown fields, `rowKeys`
+ * and `origin` come from the latest table untouched, because `edit` builds on it. One write means
+ * one save and one undo step.
+ */
+export function commitGridTableEdit(
+  documentId: string,
+  blockId: string,
+  shape: { rows: number; columns: number },
+  edit: (table: CanonicalTable) => CanonicalTable | null
+): CommitResult {
+  const block = latestBlock(documentId, blockId);
+  if (!block) return "skipped";
+  if (!isCanonicalTable(block.content)) {
+    rejectDraft("This table is no longer in the standard format, so nothing was changed.");
+  }
+  const table: CanonicalTable = block.content;
+  if (table.rows.length !== shape.rows || table.columns.length !== shape.columns) {
+    rejectDraft("The table's rows or columns changed, so nothing was changed. Select the cells again.");
+  }
+  const next = edit(table);
+  if (next === null) return "unchanged";
+  return commitBlockContent(documentId, block.id, next);
+}
+
 /** The value an edit starts from, read from canonical state. */
 export function readTargetValue(documentId: string, target: EditTarget): string | null {
   const block = latestBlock(documentId, target.blockId);
   if (!block) return null;
-  if (target.kind === "block") return blockEditText(block);
-  if (!isCanonicalTable(block.content)) return null;
+  if (block.type !== "table" || !isCanonicalTable(block.content)) return null;
   const table = block.content;
   if (target.kind === "header") return table.columns[target.column] ?? null;
   return table.rows[target.row]?.[target.column] ?? null;
@@ -74,22 +102,7 @@ export function commitGridEdit(
   const block = latestBlock(documentId, target.blockId);
   if (!block) return "skipped";
 
-  if (target.kind === "block") {
-    const current = blockEditText(block);
-    if (current === null) {
-      rejectDraft(
-        "This block changed and its content can no longer be edited here. Your text was kept — press Escape to discard it."
-      );
-    }
-    if (current !== original) {
-      rejectDraft(
-        "This block was changed elsewhere while you were editing, so your edit wasn't saved over the newer content. Your text was kept — press Escape to discard it."
-      );
-    }
-    return commitBlockContent(documentId, block.id, parseBlockEditText(block, value));
-  }
-
-  if (!isCanonicalTable(block.content)) {
+  if (block.type !== "table" || !isCanonicalTable(block.content)) {
     rejectDraft("This table is no longer in the standard format. Your edit was kept — press Escape to discard it.");
   }
   const table: CanonicalTable = block.content;

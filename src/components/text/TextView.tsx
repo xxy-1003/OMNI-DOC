@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import "../shared/selection.css";
+import { WelcomePanel } from "../shell/WelcomePanel";
 import "./text.css";
 
+import { isVisibleIn, visibleBlocksForView, hiddenBlockCount } from "../../core/document";
 import type { ContentBlock, NewBlockInput } from "../../core/document";
+import { derivedBlocksOf, linkedBlockIds, moveTargetIndex, usageBySource, usageLabels } from "../../core/views";
 import {
   convertBlock,
   hasValidContentShape,
@@ -11,10 +15,11 @@ import {
   type TextBlockKind,
 } from "../../core/document/blockConversion";
 import { useDocumentStore } from "../../store/documentStore";
-import { DocumentControls } from "../shell/DocumentControls";
+import { useSelectionStore } from "../../store/selectionStore";
 import { flushPendingEdits } from "../shared/pendingEdits";
 import { usePendingEditGuards } from "../shared/usePendingEditGuards";
-import type { InlineMarker } from "./inlineFormat";
+import type { InlineMarker } from "../../core/format/inline";
+import { handleTextViewKeyDown, selectTextBlock } from "./selectionHandlers";
 import {
   TextBlock,
   type Caret,
@@ -24,6 +29,9 @@ import {
 } from "./TextBlock";
 
 const store = () => useDocumentStore.getState();
+
+/** The blocks the Text view shows, in document order. Blocks other views own are not in it. */
+const visible = () => store().document.blocks.filter((b) => isVisibleIn(b, "text"));
 
 /** Blocks the Text view can place a caret in. */
 function isEditable(block: ContentBlock): boolean {
@@ -60,16 +68,20 @@ export function TextView() {
   const document = useDocumentStore((s) => s.document);
   const documents = useDocumentStore((s) => s.documents);
   const isLoading = useDocumentStore((s) => s.isLoading);
+  const selectedBlockIds = useSelectionStore((s) => s.selectedBlockIds);
 
   const isDocumentSaved = documents.some((d) => d.id === document.id);
   const readOnly = isLoading || !isDocumentSaved;
 
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
-  const [showControls, setShowControls] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const formatters = useRef(new Map<string, Formatter>());
   const nonce = useRef(0);
+
+  // "Used in" chips: where each original block is used in other views.
+  const usage = useMemo(() => usageBySource(document), [document]);
+  const linked = useMemo(() => linkedBlockIds(selectedBlockIds, document), [selectedBlockIds, document]);
 
   const relationshipCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -116,9 +128,12 @@ export function TextView() {
       store().document.relationships.filter(
         (r) => r.sourceBlockId === blockId || r.targetBlockId === blockId
       ).length;
+    // Neighbours are taken from the blocks this view shows: a block that belongs to another view
+    // is never focused, merged into or moved past by mistake.
     const editableNeighbor = (blockId: string, direction: -1 | 1) => {
-      const blocks = store().document.blocks;
-      for (let i = indexOf(blockId) + direction; i >= 0 && i < blocks.length; i += direction) {
+      const blocks = visible();
+      const start = blocks.findIndex((b) => b.id === blockId);
+      for (let i = start + direction; start !== -1 && i >= 0 && i < blocks.length; i += direction) {
         if (isEditable(blocks[i])) return blocks[i];
       }
       return null;
@@ -128,6 +143,8 @@ export function TextView() {
     };
 
     return {
+      select: selectTextBlock,
+
       activate: (blockId) => {
         setNotice(null);
         requestFocus(blockId, "end");
@@ -182,7 +199,7 @@ export function TextView() {
           );
           return false;
         }
-        if (store().document.blocks.length <= 1) return false;
+        if (visible().length <= 1) return false;
         const target = editableNeighbor(block.id, -1) ?? editableNeighbor(block.id, 1);
         run(store().deleteContentBlock(block.id));
         if (target) requestFocus(target.id, "end");
@@ -190,13 +207,15 @@ export function TextView() {
       },
 
       mergeWithPrevious: (block, text) => {
-        const before = indexOf(block.id);
-        const candidate = before > 0 ? store().document.blocks[before - 1] : null;
+        const shown = visible();
+        const before = shown.findIndex((b) => b.id === block.id);
+        const candidate = before > 0 ? shown[before - 1] : null;
         if (!candidate || !isEditable(candidate) || linkCount(block.id) > 0) return false;
         if (!flushed()) return false;
         // Re-read after the flush so the previous block's latest content is used.
-        const index = indexOf(block.id);
-        const previous = index > 0 ? store().document.blocks[index - 1] : null;
+        const now = visible();
+        const index = now.findIndex((b) => b.id === block.id);
+        const previous = index > 0 ? now[index - 1] : null;
         if (!previous || !isEditable(previous)) return false;
 
         if (typeof previous.content === "string") {
@@ -281,10 +300,9 @@ export function TextView() {
 
       move: (block, delta) => {
         if (!flushed()) return;
-        const index = indexOf(block.id);
-        if (index === -1) return;
-        const target = index + delta;
-        if (target < 0 || target >= store().document.blocks.length) return;
+        // Move past the next block this view shows. Blocks of other views keep their order.
+        const target = moveTargetIndex(store().document, "text", block.id, delta);
+        if (target === null) return;
         run(store().moveContentBlock(block.id, target));
         if (isEditable(block)) requestFocus(block.id, "end");
       },
@@ -305,13 +323,19 @@ export function TextView() {
       remove: (block) => {
         if (!flushed()) return;
         const links = linkCount(block.id);
-        if (
-          links > 0 &&
-          !window.confirm(
-            `This block has ${links} connection(s) in the Mind Map / Flowchart. ` +
-              "Deleting it also removes those connections. Delete anyway?"
-          )
-        ) {
+        const derived = derivedBlocksOf(block.id, store().document).length;
+        const warnings: string[] = [];
+        if (links > 0) {
+          warnings.push(
+            `This block has ${links} connection(s) in the Mind Map / Flowchart. Deleting it also removes those connections.`
+          );
+        }
+        if (derived > 0) {
+          warnings.push(
+            `${derived} block(s) in other views were made from this block. They are kept, and will show that their source is missing.`
+          );
+        }
+        if (warnings.length > 0 && !window.confirm(`${warnings.join("\n\n")}\n\nDelete anyway?`)) {
           return;
         }
         run(store().deleteContentBlock(block.id));
@@ -376,15 +400,13 @@ export function TextView() {
   if (!isDocumentSaved) {
     return (
       <div className="text-view">
-        <div className="graph-hint">
-          Create, generate or open a saved document to start editing in the Text view.
-        </div>
-        <DocumentControls />
+        <WelcomePanel viewName="Text" />
       </div>
     );
   }
 
-  const blocks = document.blocks;
+  const blocks = visibleBlocksForView(document, "text");
+  const hidden = hiddenBlockCount(document, "text");
 
   return (
     <div className="text-view">
@@ -423,13 +445,7 @@ export function TextView() {
           </button>
         ))}
         <span className="text-toolbar__spacer" />
-        <button
-          className="btn btn--ghost btn--sm"
-          aria-expanded={showControls}
-          onClick={() => setShowControls((v) => !v)}
-        >
-          {showControls ? "Hide" : "Show"} document &amp; AI controls
-        </button>
+
       </div>
 
       {isLoading && <div className="graph-hint">Loading document…</div>}
@@ -442,17 +458,30 @@ export function TextView() {
         </div>
       )}
 
-      <div className="text-scroll">
-        {showControls && (
-          <div className="text-controls-panel">
-            <DocumentControls />
-          </div>
-        )}
+      <div
+        className="text-scroll"
+        onClick={(e) => {
+          // Click on empty view space (not on a block or a control).
+          const el = e.target as Element;
+          if (el === e.currentTarget || el.classList.contains("text-page")) {
+            useSelectionStore.getState().clearSelection();
+          }
+        }}
+        onKeyDown={(e) => {
+          handleTextViewKeyDown(e.key, e.target as Element);
+        }}
+      >
 
         <article className="text-page" aria-label="Document text">
           {blocks.length === 0 ? (
             <div className="view-empty text-empty">
-              <p>This document is empty.</p>
+              <p>{hidden > 0 ? "This document has no text yet." : "This document is empty."}</p>
+              {hidden > 0 && (
+                <p className="text-empty__note">
+                  {hidden} block{hidden === 1 ? "" : "s"} that belong to the Grid, Mind Map or Flowchart view{" "}
+                  {hidden === 1 ? "is" : "are"} kept and shown there.
+                </p>
+              )}
               <div className="text-empty__actions">
                 {QUICK_ADD.map(({ kind, label }) => (
                   <button
@@ -475,7 +504,10 @@ export function TextView() {
                 total={blocks.length}
                 documentId={document.id}
                 relationshipCount={relationshipCounts.get(block.id) ?? 0}
+                usedIn={usageLabels(usage.get(block.id) ?? {})}
                 isActive={activeBlockId === block.id}
+                isSelected={selectedBlockIds.includes(block.id)}
+                isLinked={linked.has(block.id)}
                 readOnly={readOnly}
                 focusRequest={focusRequest?.blockId === block.id ? focusRequest : null}
                 actions={actions}

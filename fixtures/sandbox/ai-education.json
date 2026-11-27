@@ -1,0 +1,40 @@
+{
+  "id": "fixture-ai-education",
+  "title": "The Benefits of Artificial Intelligence in Education",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-13T06:40:19.873Z",
+  "updatedAt": "2026-11-13T06:40:19.873Z",
+  "blocks": [
+    { "id": "block-1", "type": "heading", "content": "Introduction" },
+    {
+      "id": "block-2",
+      "type": "paragraph",
+      "content": "Artificial Intelligence (AI) is rapidly transforming various industries, and education is no exception. By integrating smart technologies into classrooms and learning platforms, educators can enhance teaching methodologies, support individual student needs, and streamline administrative tasks to foster a more engaging learning environment."
+    },
+    { "id": "block-3", "type": "heading", "content": "Key Benefits of AI in Education" },
+    {
+      "id": "block-4",
+      "type": "list",
+      "content": [
+        "Personalized Learning: AI algorithms adapt to each student's pace, skill level, and learning style, providing tailored exercises and resources.",
+        "Automated Administrative Tasks: Teachers can automate grading, attendance tracking, and scheduling, allowing them to dedicate more time to direct student interaction.",
+        "Intelligent Tutoring Systems: Students receive 24/7 instant feedback and guidance on complex subjects outside of traditional classroom hours.",
+        "Accessibility Improvements: AI tools like real-time translation, speech-to-text, and text-to-speech create inclusive learning environments for students with disabilities."
+      ]
+    },
+    { "id": "block-5", "type": "heading", "content": "Conclusion" },
+    {
+      "id": "block-6",
+      "type": "paragraph",
+      "content": "The incorporation of artificial intelligence in education holds immense potential to revolutionize how students learn and teachers instruct. While challenges such as data privacy and equitable access must be carefully managed, the thoughtful application of AI paves the way for a more personalized, efficient, and inclusive educational future."
+    }
+  ],
+  "relationships": [
+    { "id": "rel-1", "sourceBlockId": "block-1", "targetBlockId": "block-2", "type": "parent-child" },
+    { "id": "rel-2", "sourceBlockId": "block-3", "targetBlockId": "block-4", "type": "parent-child" },
+    { "id": "rel-3", "sourceBlockId": "block-5", "targetBlockId": "block-6", "type": "parent-child" },
+    { "id": "rel-4", "sourceBlockId": "block-2", "targetBlockId": "block-3", "type": "next" },
+    { "id": "rel-5", "sourceBlockId": "block-4", "targetBlockId": "block-5", "type": "next" }
+  ],
+  "views": {}
+}

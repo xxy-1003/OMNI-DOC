@@ -7,23 +7,34 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "smoke:gemini": "tsx scripts/smokeGemini.ts",
+    "live:dry-run": "tsx scripts/liveAi.ts dry-run",
+    "live:preflight": "tsx scripts/liveAi.ts preflight",
+    "live:extract-dry-run": "tsx scripts/liveExtract.ts dry-run",
+    "live:extract": "tsx scripts/liveExtract.ts run"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@google/genai": "^3.3.0",
+    "@node-rs/argon2": "2.2.2",
+    "better-auth": "1.7.28",
+    "better-sqlite3": "13.2.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "nodemailer": "10.6.1",
     "openai": "^7.55.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
+    "@types/nodemailer": "8.0.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

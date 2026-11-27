@@ -487,3 +487,66 @@ col.grid-col--id { width: 104px; }
     display: none;
   }
 }
+
+/* Block selection (selection store): tint the row's cells; outline comes from selection.css. */
+.grid-row.is-block-selected {
+  background-color: transparent;
+}
+
+.grid-row.is-block-selected > td {
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.grid-index,
+.grid-cell--type {
+  cursor: pointer;
+}
+
+/* ----- Spreadsheet and sheet tabs (T7.2, T7.3) ----------------- */
+
+.sheet-tabs { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--color-border); padding: 4px 8px 0; overflow-x: auto; }
+.sheet-tab { display: inline-flex; align-items: center; border: 1px solid var(--color-border); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--color-surface-2); }
+.sheet-tab--active { background: var(--color-bg); font-weight: 600; }
+.sheet-tab__label { background: none; border: none; padding: 4px 10px; cursor: pointer; color: inherit; font: inherit; }
+.sheet-tab__input { font: inherit; padding: 3px 6px; width: 140px; }
+.sheet-tab__delete, .sheet-tabs__add { display: inline-flex; background: none; border: none; cursor: pointer; padding: 4px; color: var(--color-text-muted); }
+.sheet-tab__delete:hover:not(:disabled) { color: var(--color-danger); }
+
+.sheet__scroll { max-height: 70vh; overflow: auto; }
+.sheet__table { border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.sheet__table th, .sheet__table td { border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); padding: 4px 8px; min-width: 96px; vertical-align: top; }
+.sheet__letters th { position: sticky; top: 0; z-index: 3; background: var(--color-surface-2); text-align: center; font-weight: 500; color: var(--color-text-muted); height: 24px; }
+.sheet__header th { position: sticky; top: 25px; z-index: 2; background: var(--color-surface-2); font-weight: 600; }
+.sheet__corner, .sheet__row-number { position: sticky; left: 0; min-width: 40px !important; width: 40px; background: var(--color-surface-2); text-align: center; color: var(--color-text-muted); font-weight: 500; z-index: 1; }
+.sheet__letters .sheet__corner, .sheet__header .sheet__corner { z-index: 4; }
+.sheet__cell { outline: none; cursor: cell; }
+.sheet__cell--selected { background: rgba(59, 130, 246, 0.12); }
+.sheet__cell--active { box-shadow: inset 0 0 0 2px var(--color-accent); }
+.sheet__cell--editing { background: var(--color-bg); box-shadow: inset 0 0 0 2px var(--color-accent-2); }
+.sheet__notice { margin: 4px 8px; font-size: 13px; }
+.sheet__notice--error { color: var(--color-danger); }
+.sheet__letter { position: relative; cursor: pointer; }
+.sheet__resize { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+.sheet__resize:hover { background: var(--color-accent); }
+.sheet__toolbar { flex-wrap: wrap; }
+.sheet__menu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 180px; padding: 4px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); }
+.sheet__menu button { text-align: left; padding: 6px 10px; background: none; border: 0; border-radius: 4px; color: inherit; font: inherit; cursor: pointer; }
+.sheet__menu button:hover { background: rgba(59, 130, 246, 0.15); }
+.sheet__empty { color: var(--color-text-muted); font-style: italic; }
+
+/* Sheet bar (select for chat, collapse, move). Name and state were run together and in dark text. */
+.grid-sheet__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--color-text);
+}
+.grid-sheet__name {
+  font-weight: 600;
+}
+.grid-sheet__state {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}

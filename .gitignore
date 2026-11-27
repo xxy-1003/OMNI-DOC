@@ -32,3 +32,5 @@ server/.env
 
 # Generated document data
 server/data/documents/*.json
+# Sandbox data used for development and manual testing
+.sandbox/

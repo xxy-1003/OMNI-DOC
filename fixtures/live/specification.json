@@ -1,0 +1,72 @@
+{
+  "id": "live-specification",
+  "title": "Task Reminder App: Feature Specification",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-26T09:00:00.000Z",
+  "updatedAt": "2026-11-26T09:00:00.000Z",
+  "blocks": [
+    { "id": "block-1", "type": "heading", "content": "Purpose" },
+    {
+      "id": "block-2",
+      "type": "paragraph",
+      "content": "Task Reminder is a fictional mobile application that helps individuals and small teams keep track of work that has a deadline. This specification describes the features of the first release and the settings a user can change. It is written for designers and developers who need a shared description of what the product does."
+    },
+    { "id": "block-3", "type": "heading", "content": "Core Features" },
+    {
+      "id": "block-4",
+      "type": "list",
+      "content": [
+        "Task Lists: Users create named lists such as Work or Home and add tasks to each list.",
+        "Due Dates: Every task can have a due date and an optional time, shown in the list in local time.",
+        "Reminders: A task can send a notification at a chosen time before its due date.",
+        "Recurring Tasks: A task can repeat daily, weekly or monthly until the user stops it.",
+        "Priority Labels: Tasks carry a low, normal or high label that changes how the list is sorted.",
+        "Shared Lists: A list can be shared with up to ten people who can add and complete tasks.",
+        "Search: Users find tasks by title, note text or label from a single search box."
+      ]
+    },
+    { "id": "block-5", "type": "heading", "content": "User Settings" },
+    {
+      "id": "block-6",
+      "type": "list",
+      "content": [
+        "Theme: Switches between a light and a dark appearance, or follows the device setting.",
+        "Notification Sound: Chooses the sound used for reminders, or turns the sound off.",
+        "Default Reminder: Sets how long before the due date a new reminder is sent.",
+        "Week Start: Chooses whether the calendar week begins on Sunday or on Monday."
+      ]
+    },
+    { "id": "block-7", "type": "heading", "content": "Data and Privacy" },
+    {
+      "id": "block-8",
+      "type": "paragraph",
+      "content": "Tasks are stored on the device and copied to the user's account so that they appear on every device the user signs in to. The application does not read contacts, photos or location. A user can delete the account from the settings screen, which removes every task from the server within seven days."
+    },
+    { "id": "block-9", "type": "heading", "content": "Quality Requirements" },
+    {
+      "id": "block-10",
+      "type": "list",
+      "content": [
+        "Speed: The task list opens in under one second on a device released in the last four years.",
+        "Offline Use: Users can add and complete tasks without a connection, and the changes sync when the device is online again.",
+        "Accessibility: All screens work with the screen reader and support text sizes up to 200 percent.",
+        "Reliability: A reminder is delivered within one minute of its chosen time in at least 99 percent of cases."
+      ]
+    },
+    { "id": "block-11", "type": "heading", "content": "Out of Scope" },
+    {
+      "id": "block-12",
+      "type": "paragraph",
+      "content": "The first release has no web version, no file attachments and no integration with calendar services. These ideas are recorded for later planning but they are not part of this specification."
+    }
+  ],
+  "relationships": [
+    { "id": "rel-1", "sourceBlockId": "block-1", "targetBlockId": "block-2", "type": "parent-child" },
+    { "id": "rel-2", "sourceBlockId": "block-3", "targetBlockId": "block-4", "type": "parent-child" },
+    { "id": "rel-3", "sourceBlockId": "block-5", "targetBlockId": "block-6", "type": "parent-child" },
+    { "id": "rel-4", "sourceBlockId": "block-7", "targetBlockId": "block-8", "type": "parent-child" },
+    { "id": "rel-5", "sourceBlockId": "block-9", "targetBlockId": "block-10", "type": "parent-child" },
+    { "id": "rel-6", "sourceBlockId": "block-11", "targetBlockId": "block-12", "type": "parent-child" }
+  ],
+  "views": {}
+}

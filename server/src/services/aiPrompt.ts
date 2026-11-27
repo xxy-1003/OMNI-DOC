@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { OmniDocumentSchema } from "../../../shared/document";
+import { OmniDocumentSchema, StrictOmniDocumentSchema } from "../../../shared/document";
 import type { OmniDocument } from "../../../shared/document";
 
 // ---------------------------------------------------------------------------
@@ -149,9 +149,9 @@ export function finalizeGeneratedDocument(
   aiResult: unknown,
   now: string
 ): OmniDocument {
-  const generatedDocument = OmniDocumentSchema.parse(aiResult);
+  const generatedDocument = StrictOmniDocumentSchema.parse(aiResult);
 
-  return OmniDocumentSchema.parse({
+  return StrictOmniDocumentSchema.parse({
     ...generatedDocument,
     id: randomUUID(),
     schemaVersion: 1,

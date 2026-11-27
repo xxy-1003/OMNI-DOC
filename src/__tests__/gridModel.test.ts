@@ -2,12 +2,12 @@
  * Person 2 — Grid editor: pure model tests.
  *
  * Covers: canonical table detection, normalisation without data loss,
- * invalid row/column operations, preservation of extra table fields, and
- * the block ↔ Grid cell mapping (lossless list round trip, read-only cases).
+ * invalid row/column operations, preservation of extra table fields and
+ * keyboard movement inside a table. (The block ↔ Grid mapping went with
+ * gridModel.ts when the block-list Grid was replaced, T7.7.)
  */
 import { describe, it, expect } from "vitest";
 
-import type { ContentBlock } from "../core/document";
 import {
   TableOperationError,
   columnHasData,
@@ -24,7 +24,6 @@ import {
   tableHasData,
   type CanonicalTable,
 } from "../core/document/tableUtils";
-import { blockEditText, gridContentKind, parseBlockEditText } from "../components/grid/gridModel";
 import { moveInTable } from "../components/grid/tableNavigation";
 
 const t = (): CanonicalTable => ({
@@ -232,46 +231,5 @@ describe("moveInTable", () => {
     expect(moveInTable(table, { row: 0, column: 0 }, "prev")).toEqual({ row: -1, column: 1 });
     expect(moveInTable(table, { row: 1, column: 1 }, "next")).toBeNull();
     expect(moveInTable(table, { row: -1, column: 0 }, "prev")).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Block ↔ Grid mapping
-// ---------------------------------------------------------------------------
-
-describe("Grid content mapping", () => {
-  const b = (type: ContentBlock["type"], content: ContentBlock["content"], extra: Partial<ContentBlock> = {}) =>
-    ({ id: "x", type, content, ...extra }) as ContentBlock;
-
-  it("classifies blocks", () => {
-    expect(gridContentKind(b("paragraph", "p"))).toBe("text");
-    expect(gridContentKind(b("decision", "d"))).toBe("text");
-    expect(gridContentKind(b("list", ["a"]))).toBe("list");
-    expect(gridContentKind(b("table", t()))).toBe("table");
-    expect(gridContentKind(b("table", { headers: ["A"], data: [[1]] }))).toBe("table-convertible");
-    expect(gridContentKind(b("table", { anything: true }))).toBe("readonly");
-    expect(gridContentKind(b("list", "a\nb"))).toBe("readonly"); // mismatched shape
-    expect(gridContentKind(b("paragraph", ["a"]))).toBe("readonly");
-    expect(gridContentKind(b("list", ["multi\nline"]))).toBe("readonly");
-  });
-
-  it("list round trip keeps blank and whitespace-only items", () => {
-    const items = ["first", "", "  ", "last **bold**"];
-    const block = b("list", items);
-    const text = blockEditText(block)!;
-    expect(text).toBe("first\n\n  \nlast **bold**");
-    expect(parseBlockEditText(block, text)).toEqual(items);
-  });
-
-  it("text round trip is exact; headings stay on one line", () => {
-    const para = b("paragraph", "line 1\nline 2");
-    expect(parseBlockEditText(para, blockEditText(para)!)).toBe("line 1\nline 2");
-    expect(parseBlockEditText(b("heading", "", { level: 2 }), "a\nb")).toBe("a b");
-  });
-
-  it("read-only content has no edit text and can't be parsed", () => {
-    expect(blockEditText(b("table", t()))).toBeNull();
-    expect(blockEditText(b("list", "a\nb"))).toBeNull();
-    expect(() => parseBlockEditText(b("table", t()), "x")).toThrow();
   });
 });

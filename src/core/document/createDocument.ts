@@ -1,5 +1,5 @@
 import type { OmniDocument } from "./types";
-import { OmniDocumentSchema } from "./schema";
+import { StrictOmniDocumentSchema } from "./schema";
 
 export function createEmptyDocument(
   title: string = "Untitled document"
@@ -21,5 +21,5 @@ export function createEmptyDocument(
   };
 
   // Validate the document before returning it
-  return OmniDocumentSchema.parse(document);
+  return StrictOmniDocumentSchema.parse(document);
 }

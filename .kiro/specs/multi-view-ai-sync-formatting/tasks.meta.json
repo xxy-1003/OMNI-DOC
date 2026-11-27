@@ -1,0 +1,1834 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "**T12.1** Provider usage reporting. `AIProvider` returns the text and the token usage (input and output) and a coarse error class. The model name stays on the server. [§16.5] NR15.2, NR15.13": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576355177
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576501498
+      },
+      {
+        "executionId": "08fbf6f0-1c51-4508-a5ca-3310277e4b7f",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795579053836
+      },
+      {
+        "executionId": "08fbf6f0-1c51-4508-a5ca-3310277e4b7f",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795579376952
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580001310
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580127785
+      }
+    ],
+    "**T12.2** AI gateway module: admission (owner, IP, size caps), token-based fair use with a short-burst and a daily limit, one request at a time per owner, global request rate and daily budget, bounded queue with a timeout, pressure steps (normal, conserving, paused), circuit breaker honouring `Retry-After`, kill switch, retries counted as billed calls, durable daily ledger (atomic file, survives restart). Local mode uses the same path with generous limits. [§16.5] NR15.2, NR15.11": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576502253
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576777727
+      }
+    ],
+    "**T12.5** Model configuration: one operator-chosen model from the environment, no automatic switching, a qualification record required to change it. [§16.6] NR15.13": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576502348
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576778517
+      }
+    ],
+    "**T12.3** Route every AI path through the gateway: chat, AI extraction, and the legacy `/api/ai/generate` and `/api/ai/edit` (they stop calling the SDK directly in `services/ai.ts`). [§16.5] NR15.3": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576779532
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795577061655
+      }
+    ],
+    "**T12.4** Availability signal and friendly error mapping: `GET /api/ai/status` returns `available` and `try: \"soon\" | \"later\"` only. Fixed friendly messages. No counts, limits or model names in any response. [§16.5, §16.12] NR15.14": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795576780566
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795577308867
+      }
+    ],
+    "**T12.6** Gateway tests on a mock provider: limits, queue, breaker, pressure steps, restart persistence, retries counted, simulated multi-user load, start-up refusals (hosted mode without an explicit budget or release flag). NR15.11, NR15.19": [
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795577309722
+      },
+      {
+        "executionId": "274923ca-9c97-4e64-9a5a-86560a07d3cb",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795577671020
+      }
+    ],
+    "**T9.1** (rewritten) New `src/core/format/inline.ts` (the existing `src/components/text/inlineFormat.tsx` has only `renderInline` and `toggleMarker`): `parseInline` (AST of text, strong, em, code), `renderReact`, `renderSvg` (`<tspan>`), `toPlain` and `serializeInline`. Output is React or SVG nodes, never injected HTML. Stays in cycle A (not cycle C) by decision. Reason: the Limits checks (T12.9) run on plain text and need `toPlain`, and the extractors (T5.1) need the Limits module. T9.1 has no dependencies, so it is the first task of cycle A (wave A0). [§11, §19] NR11.3, NR11.4": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580179648
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580637043
+      }
+    ],
+    "**T3.1** `[VERIFY]` `ownership.ts` (`ownerOf`, `blocksForView`, `visibleBlocksForView`, `hiddenBlockCount`, `relationshipOwner`, `canConnect`, `CONNECT_TYPES`) is shared and re-exported by `src/core/document/ownership.ts`. Add a test only if some block type lacks exactly one owner check. [§3.1] NR2": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580199808
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580637160
+      }
+    ],
+    "**T3.2** `[VERIFY]` Server derives the allowed target-view set from the request and accepts the model's `targetView` and `intent` only if allowed. [§6.3] NR6.8": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580199891
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580637342
+      }
+    ],
+    "**T4.1** `[VERIFY]` `origin` is in `shared/document/schema.ts` with its `superRefine` rules and in `shared/assistant/changeSet.ts` `BlockFields` and snapshots, and `NewBlockInput`. Add a test that `origin` round-trips through every Change_Set operation and that documents without it parse unchanged. [§3.2] NR3.4, NR3.6": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580957134
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581167803
+      }
+    ],
+    "**T3.3** `[VERIFY]` V1 (ownership), V2 (additive) and V3 (source diff, title included) run in `assistantPipeline.ts` and `routes/aiHandlers.ts`, with retry messages. Add missing accept and reject tests: `updateBlock` changing a block's type to another owner, and the original data-loss shape (add concepts plus delete originals). [§6.3] NR1, NR6.7": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580957815
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581167909
+      }
+    ],
+    "**T3.6** `[VERIFY]` `classifyChangeSet` and the Proposal risk classes exist in `src/core/document/proposal.ts`. Edited and authored view content is handled by T3.17. [§6.1] NR5.3": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580958527
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581168004
+      }
+    ],
+    "**T12.9** Shared Limits module `shared/assistant/limits.ts` with `EXTRACTION_LIMITS` (label 12 target and 25 hard words and 160 hard characters, cell 80 target and 200 hard characters and 3 sentences, header 60, copy 25 words and 0.9 ratio, structure caps) and the pure functions `checkLabel`, `checkCell`, `checkHeader` and `checkCopy`. Each returns `ok`, `warn` (with a Proposal message) or `reject` (with a reason for the retry loop). Checks run on `toPlain()` text, so markers do not count, and they are not applied to Text blocks, to authored blocks (no `origin`) or to hand edits. Sentence counting ignores decimals and common abbreviations. No other file may define these numbers: add a static test that fails if the constants appear elsewhere. Wiring into the validator is in T5.6. [§6.5] NR6.10 to NR6.14": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795580979205
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581170190
+      }
+    ],
+    "**T12.10 (required)** Property P14: for any generated label, cell or header, `check*` returns `ok`, `warn` or `reject` according to the constants. Inline markers do not count. The limits are not applied to Text or authored blocks. [§17 P14] NR6.10 to NR6.14, NR14.8": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581171543
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581849022
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616058788
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616530053
+      }
+    ],
+    "**T3.11** Shared freshness module `shared/document/freshness.ts` (pure, no React): `FreshnessItem`, `FreshnessSnapshot`, `StaleReason`, `captureFreshness(doc, changeSet, citedRefs)` and `checkFreshness(snapshot, doc)`. Items: `title`, `block` (roles source, target, derived), `item`, `span`, `ref`, `relationship`. The snapshot has no timestamps. `item` and `span` items must still occur in the named block, the `occurrence`th time. Items not in the snapshot never make it stale. Re-export through `src/core/document`. [§6.4] NR5.5, NR5.8, NR5.13": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581173214
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581851041
+      }
+    ],
+    "**T3.7** (rewritten) `proposalStore` and `ProposalCard` exist (counts, before and after, struck-through removals, warnings, AI-written label, second confirmation). Add the missing visual previews only if you want them in this phase; otherwise leave them to T5.5. Staleness is no longer decided here: it moves to T3.11 to T3.15. [§6.2] NR5.2, NR5.3": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581181922
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581845964
+      }
+    ],
+    "**T3.16** Cross-owner relationship rejection in shared validation (server and client). Add `shared/document/relationshipRules.ts` with a pure `findCrossOwnerRelationships(doc, ops)` that resolves endpoint types from the document plus blocks added in the same Change_Set, using `relationshipOwner`. Call it first in `validateOwnership` (V1), in `assistantPipeline.ts`, in `routes/aiHandlers.ts` and on the legacy-edit diff path. Server code `cross-owner-relationship`: no Proposal is created. Client: `applyAssistantChangeSet` refuses with `invalid-relationship`. Stored cross-owner relationships are preserved and hidden. [§3.5, §6.3 V7] NR3.7, NR3.8": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581182633
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581847709
+      }
+    ],
+    "**T3.12** Freshness snapshot capture for every Proposal kind. `proposalStore.add` calls `captureFreshness` for chat, extractor, update and legacy-edit Proposals. Add `freshness`, the `stale` status and `staleReasons` to `Proposal`, add the `extractor` and `update` sources and the `extract` and `update` intents, and drop `baseFingerprint` from `Proposal`, `chatStore` and the store options (keep `baseDocument` for the before and after preview). `citedRefs` comes from added blocks' `origin.refs`. For update Proposals the snapshot records each updated derived block (full content hash, role `derived`) and its `ref` items. [§6.1, §6.4] NR5.5": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795581853125
+      },
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795582128711
+      }
+    ],
+    "**T3.13** Immediate staleness. `src/store/proposalFreshness.ts` subscribes once to `useDocumentStore` (same pattern as `selectionStore.ts`). On each document change it re-checks pending Proposals of that document, only when a changed block id, the title or a changed Relationship appears in a snapshot. A stale Proposal gets `status: \"stale\"` and `staleReasons`. A stale Proposal found fresh again (for example after undo) returns to `pending`. Edits held in the pending-edit registry turn the Proposal stale when they reach the document at the idle commit or flush. [§6.4] NR5.12, NR5.13": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795582129248
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614672911
+      }
+    ],
+    "**T3.14** Apply-time enforcement in the store for all Proposal kinds, including update Proposals. `documentStore.applyAssistantChangeSet` takes the Proposal's `freshness` snapshot in its options (replacing `baseFingerprint`). After pending edits are flushed and before the existing Change_Set `expected` check, it calls `checkFreshness`. If stale it returns `{ ok: false, error: { kind: \"stale-proposal\", reasons } }` and leaves the document, the saved file and the undo log unchanged. `confirmedSourceChange` is evaluated after this check. `proposalActions.applyProposal` keeps its mapping to `reason: \"stale\"`. Remove the whole-document fingerprint staleness. The `expected` check stays as the second layer. [§6.4] NR5.4, NR5.10, NR5.11": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795582131787
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614674066
+      }
+    ],
+    "**T3.15** UI disabled state with reason and regenerate offer. `ProposalCard`, `LegacyProposalDock` and the update confirmation read `status` and `staleReasons` from the store and no longer call `assessFreshness`. While stale: Apply and the second-confirmation checkbox are disabled, the reason names what changed in plain words, and Regenerate is offered. Regenerate builds a new Proposal with a new snapshot from the current document and supersedes the stale one. Remove `assessFreshness` and its fingerprint logic from `proposal.ts`. [§6.2, §6.4] NR5.9": [
+      {
+        "executionId": "a6258cde-867e-4799-9324-ae06ad9c6ab4",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795582486945
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614676123
+      }
+    ],
+    "**T3.18 (required)** Property P1: stale Proposals are refused for every kind. For any Proposal kind and any later edit to an item of its snapshot, store apply returns `stale-proposal`; document, saved file and undo log unchanged; the UI path gives the same result; the second confirmation does not change it. [§17 P1] NR5.5, NR5.8, NR5.10, NR5.11, NR14.10": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614677159
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615384737
+      }
+    ],
+    "**T3.19 (required)** Property P2: pending Proposals become stale immediately and recover on undo, with a reason naming what changed. [§17 P2] NR5.9, NR5.12, NR14.12": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614683188
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615384946
+      }
+    ],
+    "**T3.20 (required)** Property P3: an edit, node drag, `nodePositions` change or block addition outside the snapshot does not make a Proposal stale, and it can still be applied. [§17 P3] NR5.13, NR14.11": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614684158
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615385163
+      }
+    ],
+    "**T3.21 (required)** Property P12: for any Change_Set that adds or updates a cross-owner Relationship, `findCrossOwnerRelationships` reports it, the server returns `cross-owner-relationship` and the client refuses. For any rule-extractor output (run again once the extractors exist, T5.2 to T5.4) and any accepted AI output, no Relationship joins a derived block and a source block. [§17 P12] NR3.7, NR3.8, NR3.9, NR14.7": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614685477
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615386366
+      }
+    ],
+    "**T3.22 (required)** Property P16: for any model response in a `convert` or `extract` intent, validation rejects every `updateBlock`, `deleteBlock`, `moveBlock`, `deleteRelationship` and `setTitle`, and rejects any target view outside the server-derived allowed set. (Until the `extract` intent exists in T5.7, the property runs over `convert` and `generate` into a non-Text view.) [§17 P16] NR6.7, NR6.8, NR2.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614686824
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615387732
+      }
+    ],
+    "**T3.23 (required)** Store apply path enumeration test. List every apply entry point in `documentStore.ts` (`applyAssistantChangeSet` and any other action that applies a Change_Set or a Proposal from chat, an extractor, sync or update, an explicit rule update or a legacy route) and assert, in a test that fails when a new entry point is added without being listed, that each one goes through `checkFreshness` before it changes the document. No route may bypass stale protection. For the legacy `/api/ai/generate` new-document Proposal there is no existing document to go stale: the test asserts that it applies only if the target id still does not exist and is refused otherwise. [§6.4] NR5.14, NR5.15, NR14.14": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795614688627
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615389036
+      }
+    ],
+    "**T4.2** (rewritten) `findOriginIssues` (self references, chains) exists in `src/core/document/provenance.ts`. Move it to `shared/document/` so the server uses it too, keep `src/core/document/provenance.ts` as a re-export, and call it when Proposals are validated and applied. [§0.1, §3.2] NR3.4": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615400438
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616525304
+      }
+    ],
+    "**T4.3** `[VERIFY]` `tableUtils` keeps `rowKeys` on `insertRow` and `deleteRow`, and ignores mismatched keys. Paste growth keeping keys is covered by T7.1. [§3.2] NR3.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615400528
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616526070
+      }
+    ],
+    "**T3.4** (rewritten) `[VERIFY]` Selection role: DEFERRED. Keep the existing target-scope `evaluateScope` and the client's defensive check. Source-scope selection is deferred (design §6.3, §16.13, O10): whole-document extraction remains the approved approach, and the selection acts as target scope for the active view only. Do not build the source-role check, and no other task may implement source-scope selection. Add a test that a request with a selection and a different target view is not treated as source scope and that the selection does not restrict which sources an extraction may cite. [§6.3, §16.13] NR6.9 (amended, deferred)": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615401402
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616527758
+      }
+    ],
+    "**T3.5** `[VERIFY]` Prompt carries the ownership and additive rules, no \"100% of facts\" rules, plain-text labels, `targetView` and `intent` fields. Leading block-level Markdown is stripped from list items and headings in the pipeline. The `extract` and `update` intents are added in T5.7 and T6.13, not here. [§6.3] NR6": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615402600
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616527851
+      }
+    ],
+    "**T4.5** `[VERIFY]` Text view shows only Text-owned blocks plus the table preview. Insert and move indexes map through the visible subset, the type selector excludes Concept, Process and Decision, \"used in\" chips, delete warning. [§10.2] NR2.1, NR2.3": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615403926
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616529285
+      }
+    ],
+    "**T4.6** `[VERIFY]` Mind Map and Flowchart render only owned blocks, hidden-link counts, restricted connect types, node edits through the pending-edit registry, Mind Map delete re-attaches children. [§3.1, §10.3] NR2, NR10.3, NR10.4": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795615404851
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616529383
+      }
+    ],
+    "**T4.4** (rewritten) `[VERIFY]` `linkStatus(block, doc)` and row statuses exist in `src/core/views/linkStatus.ts`. The `unresolved` status needs matching and moves to T6.10. [§3.3]": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616530168
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617526904
+      }
+    ],
+    "**T4.7** `[VERIFY]` Grid shows only tables until Phase 7. [§10.1] NR2.2": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616530606
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617527014
+      }
+    ],
+    "**T3.8** (rewritten) `[VERIFY]` Chat creates a Proposal, never applies a response. Apply calls `applyAssistantChangeSet`. Discard, supersede on a new message, and \"(not applied)\" history marks work. Remove the old fingerprint-based stale handling in the same change as T3.14 and T3.15, not before. Update `changeSetStore`, `selectedContextE2E`, `scopeExpansionFlow` and `chatUi` tests only where they still assume auto-apply or `baseFingerprint`. [§6.2] NR5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616531286
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617527887
+      }
+    ],
+    "**T3.10** `[VERIFY]` The damaged-conversion fixture scenario: the model output that deleted originals is rejected by the server and cannot be applied by the client. NR1": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616531358
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617529265
+      }
+    ],
+    "**T4.10** Empty-state component. Add a pure `isEmptyView(doc, view)` and an `EmptyViewState` component used by Grid, Mind Map and Flowchart when the view owns no block. It states how many blocks the view does not show (`hiddenBlockCount`) and which view shows them, and offers rule-based extraction (wired in T5.5), \"Improve with AI\" (wired in T5.5) and \"Add manually\", which creates one block of the type the view owns. The state is display only. No code path creates, retypes, converts or removes a block because a view is empty. Replace the existing hidden-count notes where they would duplicate it. [§3.6, §10.5] NR2.7, NR2.8, NR10.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795616534614
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617530840
+      }
+    ],
+    "**T3.9** `[VERIFY]` Preservation property test v1 (`viewPreservation.property.test.ts`, `proposalProtection.property.test.ts`): random Change_Sets plus apply and undo never change source blocks unless the target is Text and the user applied. NR14.1": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617532148
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618753647
+      }
+    ],
+    "**T3.17** Risk classification for edited and authored view content. `classifyChangeSet` and `classifyProposal` return `modifies-source` (second confirmation) when a Change_Set changes a derived block whose status is `edited` or an authored view block. [§6.1] NR5.3": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617533248
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618753789
+      }
+    ],
+    "**T4.8 (required)** `[VERIFY]` `translateSelection` and highlighting of linked blocks across views (`selection*View.test.ts`, `selectionStore.test.ts`). Add a test that selecting a source block highlights its derived nodes and the reverse. [§8.5] NR4.11": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617534728
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618788999
+      }
+    ],
+    "**T4.9 (required)** `[VERIFY]` The preservation property test covers node add, edit and delete in each view. NR14.1": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617535316
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618789337
+      }
+    ],
+    "**T4.12 (required)** Property P19: for any document, each view shows exactly the blocks it owns, and a stored cross-owner Relationship is preserved but not shown. [§17 P19] NR2.1 to NR2.4": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617536590
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618790726
+      }
+    ],
+    "**T4.11 (required)** Test first, then fix the save path if the test fails. Load and save preservation tests with fixtures only (never `e20774ad` or `0fc38654`, never `server/data`). Step 1, write and run the tests before changing any code: a text-only fixture with Grid, Mind Map and Flowchart empty (load makes no write; edit then save leaves every unrelated block, relationship, `views.*.nodePositions` entry and unknown field byte-equal), the same on `fixtures/sandbox/legacy-list-string.json` and `with-table.json`, and a new fixture `fixtures/sandbox/unknown-fields.json` with unknown fields at each level (top-level document, block, relationship, `views` entry). Step 2, if any unknown field is lost on load or save, fix the save path so existing data is preserved (design §3.6, O11: `passthrough` or an explicit keep list in `shared/document/schema.ts`, and a merge-on-save of the originally loaded object if the client re-parses on load). Unknown fields SHALL NOT be silently discarded. If the tests already pass, make no change to the save path. Property P13 over generated text-only documents. [§3.6, §17 P13] NR1.4, NR1.6, NR1.7, NR1.8, NR2.6, NR14.5, NR14.15": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795617553974
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618790044
+      }
+    ],
+    "**T5.1** Shared helpers: `deriveLabel`, plain-text stripping, term and description split, hashing. `deriveLabel` and the table builder import the constants from the Limits module (T12.9), and use `toPlain` (T9.1). [§7] NR6.10, NR6.14": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618807603
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620316609
+      }
+    ],
+    "**T5.6** (rewritten) Validators V4 (provenance), V5 (support with pass, warn, reject bands), V6 (structure caps from `EXTRACTION_LIMITS.size`) and the Limits checks (T12.9) in `validateOutput` for `extract` and `convert`, with `sources` to `origin` conversion. Limit warnings go into the Proposal `warnings`. V7 (T3.16) runs in the same pipeline. `ai-new` handling and warning. [§6.3, §6.5] NR3.2, NR6.5, NR6.10 to NR6.14": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618807713
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620968315
+      }
+    ],
+    "**T5.9** (rewritten) Legacy `/edit` produces a diff-based Change_Set validated as target Text (V1 to V3, V7) and returned with warnings. The client shows it as a Proposal with a freshness snapshot built from the document revision the request was generated against (the diffed target blocks, plus the title for `setTitle`), and the snapshot is re-checked at Apply by the store (T3.14). 422 for view-owned changes. [§5.4, §6.4] NR8.1, NR8.2, NR5.5, NR5.14": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795618807831
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620316989
+      }
+    ],
+    "**T5.2** Mind Map extractor with caps and stats. Emits only same-owner Relationships and no Relationship between a derived block and its source. [§7] NR6.2, NR3.7": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620335114
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620967113
+      }
+    ],
+    "**T5.3** Flowchart extractor with scoring, decision handling only for stated outcomes, and the no-process result. Scoring includes the approved amendment: a process-cue heading plus a list of three or more short instruction-style items with no \"Term: description\" structure scores +1. A tips or best-practices list under an ordinary heading stays informational. [§7, §16.13] NR6.3, NR6.6, NR3.7": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620335967
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620967325
+      }
+    ],
+    "**T5.4** Grid extractor with `rowKeys` and `rowRefs`. [§7] NR6.4, NR3.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620336674
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620967434
+      }
+    ],
+    "**T5.7** (rewritten) AI extraction prompt and examples per view, including the empty flowchart outcome, and the `extract` intent in the response schema. The prompt states that view labels are plain text. [§6.3]": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620969285
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795621374716
+      }
+    ],
+    "**T5.8** Replace the old conversion tests (`referenceConverter`, coverage property, `conversionDistinctness`) with extraction and ownership tests. Update `modeConformance.property`. NR14.3": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620970335
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795621374814
+      }
+    ],
+    "**T5.14 (required)** Property P15: for any fixture document, every extractor output passes the shared Limits checks, adds no word that is absent from its cited sources, and an informational document yields no flowchart. [§17 P15] NR6.1, NR6.2, NR6.3, NR6.5, NR6.6": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795620971182
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795621374903
+      }
+    ],
+    "**T5.15** Key-term warning: `warnKeyTerms(citedSources, extractedText, reply)` lists heading text and bold spans of cited sources that appear in neither the extracted content nor the reply. It only adds a Proposal warning and never rejects. Used for the `convert` intent. [§6.5] NR6.15": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795621375014
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622308122
+      }
+    ],
+    "**T5.5** (rewritten) Extract buttons and `EmptyViewState` actions (T4.10) that create a Proposal of `source: \"extractor\"` in a view panel using `ProposalCard`. Each Proposal records its freshness snapshot (T3.12). Nothing runs automatically. The rule extractors run first and use no AI. The panel also offers an optional \"Improve with AI\" through the gateway. Extraction uses the whole document. [§12, §6.4] NR10.5, NR5.1, NR5.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795621375796
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622308330
+      }
+    ],
+    "**T5.10 (required)** Extend the preservation property test with extractor Proposals. NR14.1": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622309306
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623220488
+      }
+    ],
+    "**T5.16 (required)** Property P22: for any Proposal pathway in the enumerated list (chat, rule extractor, sync and update, explicit rule update, legacy `/api/ai/edit`) and any later edit to an item of its freshness snapshot, every apply entry point refuses the apply through `checkFreshness`. The legacy-edit Proposal carries a snapshot of the revision it was generated against. For the new-document `/api/ai/generate` Proposal, apply succeeds only if the target id does not exist. The pathways that do not exist yet when this task starts (update, explicit rule update) are added to the property when T6.12 and T6.13 are done. [§17 P22] NR5.14, NR5.15, NR14.14": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622311073
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622764378
+      }
+    ],
+    "**T12.7** Frontend: friendly \"AI unavailable\" messages in the chat and the Extract panels, AI controls follow the status check, no quota UI, Extract and editing stay usable. [§16.12] NR15.14, NR15.15": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622311973
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795622764489
+      }
+    ],
+    "**T6.1** (rewritten) `src/core/views/matching.ts` with `resolveRefs(prev, next)` for `item`, `span`, `title` and `block` refs: exact, anchored diff with similarity, relocation, unresolved, missing. It only computes where each ref points and never writes derived content or ref `text`. Position only separates identical texts. [§3.4] NR4.7, NR4.8": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623238009
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623557488
+      }
+    ],
+    "**T6.4** (rewritten) Pending-draft registration. Mind Map and Flowchart node edits register in the pending-edit registry under `node:<doc>:<block>` so `planUpdate` can exclude blocks with a pending draft. No reconcile skip logic exists. [§8.3] NR4.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623238409
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623557591
+      }
+    ],
+    "**T6.10** Source-changed status computation. Extend `linkStatus` with `resolveRefs` so it also returns `unresolved` (candidates exist) and `missing` (none, or block gone). Statuses are pure functions of the document, read by every view at render time, and nothing writes them to the document. They are recomputed after every edit, Change_Set apply and undo without extra code. [§3.3, §8.1] NR4.4, NR4.8, NR4.9, NR4.10": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623558518
+      },
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623973622
+      }
+    ],
+    "**T6.11** `planUpdate(blockIds, doc)` in `src/core/views/sync.ts` (pure, never writes). Per block it returns `{ ok: true, changes, before, after, refs }` or `{ ok: false, reason }`. Eligibility for \"Update all unedited\": visible in the current view, content hash equals `generatedHash`, no pending draft, `method` not `ai-new`, not `detached`, every ref resolved by a confident step (matching steps 1 to 3). A single-block update has no such restriction, except that an edited block needs the second confirmation and a block with unresolved refs cannot be updated until a source is chosen. Rule-method blocks recompute with the same `deriveLabel` and row builder as the extractors. The update changes `content`, `generatedHash`, and the refs' `text` and `aligned`, nothing else. [§8.3] NR4.4, NR4.5": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623974301
+      }
+    ],
+    "**T6.15** \"Keep mine\", \"Detach\" and \"Choose source\". They change only the `origin` bookkeeping of the one block (`aligned = text`, `detached`, or the chosen ref), go through the normal edit path and are recorded like any edit. \"Choose source\" lists candidates for `unresolved` or `missing` refs and updates only the ref. None of these changes derived content. [§8.2] NR4.8": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623975625
+      },
+      {
+        "executionId": "ef406f9f-0721-4d44-9ef3-49e1ad483cea",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795655065502
+      }
+    ],
+    "**T6.19 (required)** Property P5: for any document with derived blocks and any sequence of source edits (Text edits, block splits, merges, deletes, title edits) containing no explicit update, every derived block is byte-identical before and after. Only computed statuses differ. [§17 P5] NR4.4, NR4.6, NR4.12, NR14.6": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623976614
+      },
+      {
+        "executionId": "ef406f9f-0721-4d44-9ef3-49e1ad483cea",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795655065774
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672392816
+      }
+    ],
+    "**T6.23 (required)** Properties P10 and P11 (two separate property tests in one task file section): P10, for any previous and next version of a source block, a ref resolves only through exact text, the anchored diff or a unique clearly better similarity match, otherwise it is `unresolved` or `missing` with `text` and derived content unchanged, and reordering items does not change which text a ref resolves to. P11, for any source deletion or change with no confident match, each affected derived block keeps its content and shows `missing` or `unresolved`, and no derived block is deleted. [§17 P10, P11] NR4.7, NR4.8, NR4.9": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623978332
+      },
+      {
+        "executionId": "ef406f9f-0721-4d44-9ef3-49e1ad483cea",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795655065842
+      }
+    ],
+    "**T6.5** (rewritten) `pushPlan` and the confirmed push to Text with a before and after dialog; reversible mappings only. A push is a normal Text edit through the existing edit path and save queue (there is no `commit`, design §8.1), and it updates `aligned`. [§8.4] NR4.2, NR4.3": [
+      {
+        "executionId": "f6f51757-7360-471e-b5eb-fbc3397f5ed9",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795623979315
+      },
+      {
+        "executionId": "ef406f9f-0721-4d44-9ef3-49e1ad483cea",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795655065395
+      }
+    ],
+    "**T6.11** `planUpdate(blockIds, doc)` in `src/core/views/sync.ts` (pure, never writes). Per block it returns `{ ok: true, changes, before, after, refs }` or `{ ok: false, reason }`. Eligibility for \"Update all unedited\": visible in the current view, content hash equals `generatedHash`, no pending draft, `method` not `ai-new`, not `detached`, every ref matched as `exact`, `anchored` or `relocated` (matching steps 1 to 3). This holds for rule-method and AI-method blocks alike. A `similar` (similarity-step) match is not eligible for bulk updates and is skipped with reason `low-confidence`; an edited block is skipped with reason `edited`; a block with no `generatedHash` (baseline unknown, design §3.3) is not eligible. A single-block update has no such restriction, except that an edited or baseline-unknown block needs the second confirmation and a block with unresolved refs cannot be updated until a source is chosen; an explicit single-block update may act on a `similar` match (the user sees the before and after confirmation). Rule-method blocks recompute with the same `deriveLabel` and row builder as the extractors. The update changes `content`, `generatedHash`, and the refs' `text` and `aligned`, nothing else. [§8.3] NR4.4, NR4.5": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795671809379
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795671834320
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672389333
+      }
+    ],
+    "**T6.5** (rewritten) `pushPlan` and the confirmed push to Text with a before and after dialog; reversible mappings only. A confirmed push (`pushToSource`) goes through the normal document-change path of design §8.4: `applyAssistantChangeSet` with a Change_Set, classified `modifies-source`, with the explicit before and after confirmation and `ConfirmedSourceChange` semantics (the one allowed \"confirmed push from a derived node\", NR1.1 rule c, NR4.3). It creates one Undo_Log entry (undo restores the source text and the derived block's origin bookkeeping; statuses are recomputed afterwards, NR4.10). The freshness and stale checks apply as for any change: the plan the user saw must still be fresh at apply time. It updates the pushed ref's `text` and `aligned`. There is no `commit` (design §8.1). `options.shown` (the plan the user reviewed: source location, before, after, edit) is MANDATORY: a missing or mismatched `shown` is rejected with reason `missing-shown` or `stale` before anything changes, and the fresh re-plan check is retained. [§8.4] NR4.2, NR4.3, NR4.10, NR4.13": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795671809504
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672386756
+      }
+    ],
+    "**T6.15** \"Keep mine\", \"Detach\" and \"Choose source\". They change only the `origin` bookkeeping of the one block, go through the normal edit path and are recorded like any edit. \"Keep mine\" (approved decision 3) refreshes the source reference: for each ref that now resolves with a CONFIDENT match (`exact`, `anchored`, `relocated` or `similar`, as defined by matching) it sets the ref's `blockId`, `occurrence`, `text` and `aligned` to the current matched source (a title ref to the current title, a block ref to the current content hash). It never changes derived content, type or `generatedHash`. If matching is `unresolved` or `missing` the ref is NOT guessed: only `aligned = text` is applied and its status stays `unresolved` or `missing`. For derived tables, rows whose `rowRefs` now match confidently are refreshed the same way so they no longer keep a stale \"source changed\" status, and other rows are left as they are. Intentional consequence: \"Keep mine\" clears the \"source changed\" (outdated-content) warning for that block because the user accepts the current state; the content may then no longer reflect the current source, and later explicit updates recompute from the current source. \"Detach\" sets `detached`. \"Choose source\" lists candidates for `unresolved` or `missing` refs and updates only the ref. None of these changes derived content. [§8.2, §3.3] NR4.8, NR4.14": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795671814902
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672391682
+      }
+    ],
+    "**T6.23 (required)** Properties P10 and P11 (two separate property tests in one task file section): P10, for any previous and next version of a source block, a ref resolves only through exact text, the anchored diff or a unique clearly better similarity match, otherwise it is `unresolved` or `missing` with `text` and derived content unchanged, and reordering the source items never makes a ref resolve to a DIFFERENT source item (different text): a ref MAY become `unresolved` or `missing` after a reorder, an exact match stays exact, and matching is not made more aggressive (no threshold changes). The P10 test already asserts \"never a different target between confident results\"; this matches the approved wording, only the task and property text change. P11, for any source deletion or change with no confident match, each affected derived block keeps its content and shows `missing` or `unresolved`, and no derived block is deleted. [§17 P10, P11] NR4.7, NR4.8, NR4.9, NR4.17": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672394683
+      }
+    ],
+    "**T6.12** Rule-method update flow with a before and after confirmation. A per-block \"Update from text\" and the \"Update all unedited\" plan build a Proposal of `source: \"update\"`, shown as a compact confirmation (title, old and new text per block, second-confirmation checkbox when an edited block would be overwritten). The snapshot records each derived block (content hash) and its `ref` items (T3.12). Apply goes through `applyAssistantChangeSet`, so the freshness check, scope check, `expected` check, save and undo record all apply. While the Proposal is stale, Apply and the checkbox are disabled and the confirmation offers to regenerate it (T3.15). [§8.3] NR4.4, NR5.4": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672411866
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795673368315
+      },
+      {
+        "executionId": "9fb63122-a33b-4c5c-bec3-3aa95d55df10",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675977313
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678599756
+      },
+      {
+        "executionId": "50614346-d06f-4453-bdfb-73994dcf9aaa",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795698103916
+      }
+    ],
+    "**T6.13** AI update intent restricted to user-selected blocks. Server: add the `update` intent and `updateBlockIds` to the request and the response schema. The server rejects an `update` response that has any operation other than `updateBlock` on a listed id (no add, delete, move, relationship or title operation), that changes anything other than `content` and origin bookkeeping, or that touches a source block. V4, V5 and the Limits checks apply to the new content. Client: \"Update from text\" on an AI-method block, and \"Update all unedited\" for AI blocks, send `updateBlockIds` taken from the user's selection or action. Decision recorded (design O1): an `update` Proposal is produced only from an explicit user selection or explicit user action (per-block \"Update from text\", \"Update all unedited\"). A plain chat message without a selection never produces update operations on derived blocks, and the client does not send the `update` intent for it; the server rejects an `update` intent with empty `updateBlockIds`. The result is a normal chat Proposal with the freshness snapshot of T3.12. `convert` and `extract` stay additive-only. Contract for `generatedHash` (decision 5): an AI update is applied only through a Proposal, and `generatedHash` is set from the final content only after the update is applied successfully, never for a failed, stale or discarded Proposal; the AI-method blocks created by T5.6 and T5.7 carry `generatedHash` from generation (follow-up there), so manual edits are detected for AI blocks by comparing the content hash with `generatedHash`. [§6.6, §3.2] NR6.16, NR4.4, NR4.6, NR3.10, NR4.15": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795672414238
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795673370453
+      },
+      {
+        "executionId": "9fb63122-a33b-4c5c-bec3-3aa95d55df10",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675975613
+      },
+      {
+        "executionId": "39e35135-3d04-4e98-9312-2795bbb30ebf",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795677890714
+      },
+      {
+        "executionId": "50614346-d06f-4453-bdfb-73994dcf9aaa",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795698104938
+      }
+    ],
+    "**T6.14** \"Update all unedited\" action. A control in each view (visible blocks only) that builds one update Proposal for the eligible blocks from `planUpdate`: rule-method blocks through T6.12 and AI-method blocks through T6.13. Edited (reason `edited`, rule and AI blocks), baseline-unknown, AI-new, detached, unresolved, pending-draft and `similar`-matched (reason `low-confidence`) blocks are listed as skipped with the reason. Only `exact`, `anchored` and `relocated` matches are confident. [§8.3] NR4.4, NR4.5, NR4.15, NR4.16": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795673372040
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674235256
+      }
+    ],
+    "**T6.6** (rewritten) `NodeInspector` and status badges: status, source excerpt, Open source, \"Update from text\" (T6.12 or T6.13), \"Keep mine\", \"Detach\", \"Choose source\" (T6.15), \"Update text to match\" (push, T6.5; the confirmation dialog must pass to `pushToSource` the plan it displayed as `options.shown`, which is mandatory). Mind Map and Flowchart show \"source changed\", \"source missing\" and `unresolved` badges. [§8.2, §10.3] NR4.4, NR4.8, NR4.9": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795673373334
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674237154
+      }
+    ],
+    "**T6.21 (required)** Property P8: for any set of derived blocks (rule-method and AI-method), the \"Update all unedited\" plan includes exactly the blocks that have a `generatedHash` equal to their content hash, with no pending draft, not `ai-new`, not detached, and with every ref matched as `exact`, `anchored` or `relocated`. It never includes an edited block (reason `edited`), a block without `generatedHash` (baseline unknown), or a block with a `similar` match (reason `low-confidence`). [§17 P8] NR4.4, NR4.5, NR4.15, NR4.16": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674235512
+      }
+    ],
+    "**T6.7** (rewritten) Derived-table rows. Row statuses from `rowRefs`, the `origin.shape` check and the \"mapping broken\" state. Rows are updated only by an explicit per-row action through `planUpdate`. Rows whose cells still match their `generatedHash` are eligible for \"Update all unedited\". No row is refreshed automatically. [§8.3] NR4.4, NR4.5": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674238467
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675757506
+      }
+    ],
+    "**T6.16** Undo records for explicit updates. Confirm that an explicit update is one entry in the existing undo log, that undo restores exactly what the Change_Set changed, and that statuses are recomputed afterwards. No code excludes update output from the undo log. [§8.3] NR4.10": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674239369
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675758164
+      }
+    ],
+    "**T6.17 (required)** Property P17: for any `update` response, validation accepts only `updateBlock` on a listed `updateBlockIds` entry that changes only `content` and origin bookkeeping. [§17 P17] NR6.16": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674246589
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675759216
+      }
+    ],
+    "**T6.18 (required)** Property P4: for any update Proposal, a later change to a cited source, a change to the derived block being updated, or a source move or delete that leaves a ref unresolved makes the Proposal stale, and it cannot be applied, including through the second confirmation. Covers the NR14.12 cases. [§17 P4] NR4.4, NR6.16, NR14.12": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674246835
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675760556
+      }
+    ],
+    "**T6.20 (required)** Property P7: for any derived block eligible for update, applying its update Proposal and then undoing yields a document equal to the one before, and the statuses computed afterwards equal the statuses computed before it. [§17 P7] NR4.10": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674247932
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675761629
+      }
+    ],
+    "**T6.22 (required)** Property P9: for any edited derived block, no operation succeeds in changing its content without the explicit per-block action and the second confirmation. [§17 P9] NR4.5, NR5.3": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674249027
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675762714
+      }
+    ],
+    "**T6.24 (required)** Property P21: for any chat message with no selection and no explicit update action, including text such as \"update the mind map\", the resulting Proposal (if any) contains no `updateBlock`, `deleteBlock` or `moveBlock` operation on a derived block, and no `update` intent is sent. For any request with `updateBlockIds`, only `updateBlock` on those ids is accepted. [§17 P21] NR6.16, NR4.4, NR14.13": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674250365
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675764018
+      }
+    ],
+    "**T6.9 (required)** (rewritten) Property P6: for any generated sequence of extract, apply, node edit, node delete, explicit update and undo with no Text-view action, every source block and the title are identical to the start. [§17 P6] NR1.1, NR1.2, NR1.5, NR14.1": [
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795674251398
+      },
+      {
+        "executionId": "1ae293cd-0922-4d89-96db-3c45fa83ec96",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795675765354
+      }
+    ],
+    "**T7.1** (rewritten) Pure `rangeModel` (selection, extension, normalization) and `clipboard` (TSV parse and serialize, quoting, growth plan). Paste growth keeps `rowKeys` aligned (uses `insertRow` from `tableUtils`). [§10.1] NR9.3, NR3.5": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678599828
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678857448
+      }
+    ],
+    "**T8.1** `layout/tree.ts`: left-to-right tidy tree, several roots, unconnected column, cycle-safe. [§10.3] NR10.1": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678600550
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678858251
+      }
+    ],
+    "**T8.2** `layout/layers.ts`: longest-path layers from start nodes, branch ordering, back edges for loops, several components. [§10.4] NR10.1": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678601397
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678859065
+      }
+    ],
+    "**T7.2** `SheetTabs`: add, rename (`content.title`), delete with confirmation. NR9.1": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678876411
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679402999
+      }
+    ],
+    "**T7.3** `Spreadsheet` built on `TableEditor`: column letters, row numbers, frozen header, range selection, Delete to clear, fill down, navigation. NR9.2, NR9.3": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678877618
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679403112
+      }
+    ],
+    "**T8.3** Mind Map view uses the tree layout, wrapped labels with hover text, collapse and expand, \"Add child\". Positions saved only on drag, Auto-layout clears them. Uses `EmptyViewState`. [§10.3] NR10.2": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678878451
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679884198
+      }
+    ],
+    "**T8.4** Flowchart view uses the layered layout, diamond decisions, labelled branches, editable edge labels, computed start and end shapes, \"No process found\" empty state. [§10.4] NR10.1": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795678879180
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679885260
+      }
+    ],
+    "**T7.4** Copy, cut and paste with growth through the existing commit path. NR9.3, NR9.5": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679412375
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679883619
+      }
+    ],
+    "**T7.5** Insert and delete rows and columns including the context menu, column resize, CSV export. NR9.3": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679412464
+      },
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679883730
+      }
+    ],
+    "**T7.7** Replace the block-list Grid with the spreadsheet Grid, with a preservation audit first: list each capability of the old Grid and either port it (collapse, convert non-standard tables after confirmation, insert, move and delete tables) or record why it is dropped (the Type, ID and Links columns). A data test opens every stored table, including non-standard ones, and shows that no stored block or table changes. Then retire `gridModel.ts` if unused and port or remove its tests. The Grid uses `EmptyViewState` (T4.10) when there are no tables. [§10.1] NR9": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679893551
+      },
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795686777168
+      }
+    ],
+    "**T7.6** Derived-sheet banner, row link indicators and actions (Update from text, Open source, Detach). NR9.6": [
+      {
+        "executionId": "1e0928d0-00dc-4de9-a9d0-624fd4ba05d0",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795679893836
+      },
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795686025175
+      },
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795686777425
+      }
+    ],
+    "**T7.8** Manual keyboard and paste check with Excel and Sheets data in the sandbox. NR9": [
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795686802409
+      },
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688357115
+      }
+    ],
+    "**T8.5** Manual visual check in the sandbox.": [
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795686802910
+      },
+      {
+        "executionId": "0752c06b-3ad5-40e5-96e7-bd639c27b5de",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688357622
+      }
+    ],
+    "**T9.2** (rewritten) Switch Text display, Grid and table cells, the Text table preview and `blockLabel` to the shared module. Inputs that edit a table cell show the stored string with its markers. NR11.1, NR11.8": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688623486
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689029703
+      }
+    ],
+    "**T9.3** (rewritten) Graph labels render with `<tspan>` when not being edited. The node label edit input shows the stored string with markers. NR11.1, NR11.8": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688623709
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689030822
+      }
+    ],
+    "**T9.4** (rewritten) Chat messages render inline formatting as React nodes and stay inert for HTML. NR11.1, NR11.4": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688624530
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689031854
+      }
+    ],
+    "**T9.5** (rewritten) While a block is edited in Text, markers stay visible in the focused plain textarea. Move the toggle helper into the shared module. Ctrl+B, Ctrl+I and Ctrl+E keep toggling markers as today. NR11.2, NR11.5, NR11.6": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688626120
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689032630
+      }
+    ],
+    "**T9.6 (required)** Property P18: for any inline string, `parse(serialize(parse(x)))` equals `parse(x)`; for any string with no markers, `toPlain(x)` equals `x`; rendering never produces injected HTML. [§17 P18] NR11.1, NR11.3, NR11.4, NR11.7": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688626885
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689034418
+      }
+    ],
+    "**T9.7** Static check that the Text editor stays a plain textarea: a test that scans `src/components/text/` for `contentEditable` and `contenteditable` and fails if found. NR11.5": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688627995
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689035119
+      }
+    ],
+    "**T10.1** Fixed bottom-right dock, launcher with pending badge and Proposal dot, panel size caps, narrow-screen sheet. Remove `.app-content` styling from `chat.css`. [§12] NR12.1, NR12.3": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688629770
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689036096
+      }
+    ],
+    "**T10.2** Keyboard behaviour (Esc collapses, focus returns to the launcher), retain messages and draft across view switches and collapse, keep aria names. NR12.4": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688629918
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689036956
+      }
+    ],
+    "**T10.3** Update the dock tests in `chatUi`. NR12": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795688630499
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689037785
+      }
+    ],
+    "**T10.4** Manual check at several viewport sizes in the sandbox. NR12.2": [
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795689038401
+      },
+      {
+        "executionId": "fe21285e-82c0-429b-97b2-c0873c431b3e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795696629534
+      }
+    ],
+    "**T11.2** (rewritten) Manual pass in the sandbox: create document, Text edits, empty views and their empty states, extract each view, Apply and Discard, edit a source while a Proposal is pending and see it turn stale with a reason and Regenerate, edit derived nodes, change a source and watch \"source changed\" without any derived change, explicit per-block update, \"Update all unedited\", undo of an update, push with confirmation, Mind Map delete re-attachment, spreadsheet keyboard and paste, layouts, formatting in every view with visible markers while editing in Text, floating chat, history restore. NR14.4": [
+      {
+        "executionId": "50614346-d06f-4453-bdfb-73994dcf9aaa",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795698106818
+      },
+      {
+        "executionId": "11c82127-1dae-41c9-96e5-6d8057026628",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795701251295
+      },
+      {
+        "executionId": "11c82127-1dae-41c9-96e5-6d8057026628",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795704283041
+      }
+    ],
+    "**T5.11** Live-AI harness and preflight: an opt-in command (not part of `vitest run`) that checks the key and model respond and reports only pass or the reason (missing key, 401 or 403, model not found, 429, network). It never falls back to mocks, redacts secrets, counts calls and tokens, and runs through the gateway with a small test budget. [§16.11] NR15.19": [
+      {
+        "executionId": "50614346-d06f-4453-bdfb-73994dcf9aaa",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795698107649
+      },
+      {
+        "executionId": "9a34dbbc-1524-4d29-8020-4f6605ea5582",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795700056290
+      },
+      {
+        "executionId": "9a34dbbc-1524-4d29-8020-4f6605ea5582",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795700957492
+      }
+    ],
+    "**T5.12** Live extraction evaluation with real Gemini: Grid, Mind Map and Flowchart for the cybersecurity and AI-in-education fixtures and three authored realistic documents (a procedure with a decision, a feature and description specification, informational notes with no process). Rule assertions (additive only, provenance valid and accurate, originals byte-identical, empty flowchart for informational text, labels shorter than their source, real hierarchy, table rows from real term and description items), plus a written quality review and a comparison with the rule extractors. NR6, NR15.19": [
+      {
+        "executionId": "d3d30d6f-99cf-4ce7-b3be-a5f81bf88e74",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795704637376
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795755267993
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795755274762
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795760538929
+      }
+    ],
+    "**T5.13** Live end to end in the browser through the sandbox server, with no mocking: chat extraction request, Proposal card, stored file unchanged until Apply, Apply, Discard and undo. The key, the model name and quota numbers never appear in the page or its traffic. NR5, NR15.19": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795756934647
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795758883915
+      }
+    ],
+    "**T11.3** Repeat the live Gemini checks (T5.12 and T5.13) on the finished product: extraction quality, rejection of invented content, empty flowchart, no source deletion, and the leak checks. Opt-in command; it fails clearly if the key or configuration is missing and never reports mocked results as real. NR15.19": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795758884082
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795760538658
+      }
+    ],
+    "**T12.8** Cost estimate: measure real token use per request type with the selected model (from the live runs), write the estimate and proposed daily budgets with the pricing source and date. You approve the spending limit. Release gate. [§16.8] NR15.12": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795760539073
+      },
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761306065
+      }
+    ],
+    "**T11.4** Add a superseded banner to the old AI spec requirements file, if you approve editing it. Otherwise the supersession table in `requirements.md` stands alone. [requirements]": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761053486
+      },
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761179019
+      }
+    ],
+    "**T11.1** Full suite, lint, type-check and production build. `npm run check:bundle`. NR14.4": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761179219
+      }
+    ],
+    "**T11.5** Final report: files changed, tests, known limits, and confirmation that sandbox-only commands were used and the original documents were not touched.": [
+      {
+        "executionId": "2dc85ed5-a429-4a4e-9f69-4ee380e76a12",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761179550
+      }
+    ],
+    "**T0.1** `[VERIFY]` `OMNI_DATA_DIR`, `PORT` and `VITE_API_URL` configuration with unchanged defaults. [§4.1] NR7.8": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761306213
+      },
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761887449
+      }
+    ],
+    "**T0.2** `[VERIFY]` Data-root guard: `OMNI_SANDBOX=1` refuses a missing `OMNI_DATA_DIR` and a root equal to or inside `<repo>/server/data` (real path, symlink, `..`). [§4.3] NR7.10": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761887656
+      }
+    ],
+    "**T0.3** `[VERIFY]` `/api/health` returns `sandbox` and a data-root label. `SandboxBadge` shows port and \"SANDBOX\". [§4.3] NR7.9": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761888137
+      }
+    ],
+    "**T0.5** `[VERIFY]` `scripts/sandbox.mjs` (`seed`, `server`, `web`, `verify`), `sandbox:*` scripts, `.gitignore` entry. `seed` refuses protected ids and the protected directory. [§4.2] NR7.9, NR7.10": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761889376
+      }
+    ],
+    "**T0.6** `[VERIFY]` Vitest setup file sets `OMNI_SANDBOX=1` and a per-run temporary root, and fails any test whose data root is inside `server/data`. [§4.3, §14] NR7.10, NR14": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761891190
+      }
+    ],
+    "**T0.7** `[VERIFY]` Baseline: full suite green with the setup file, and no existing test touches `server/data`. NR14.4": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761891425
+      }
+    ],
+    "**T1.1** `[VERIFY]` `documentStorage` owns all file access (`list`, `read`, `create`, `overwrite`, `remove`) with a per-id lock. Existing routes keep paths and response shapes. [§5.1] NR7.7": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761892387
+      }
+    ],
+    "**T1.2** `[VERIFY]` Snapshot creation: exclusive create, byte-exact copy, fsync, SHA-256 read-back, collision-safe naming with bounded retries. [§5.1] NR7.1, NR7.2, NR7.3": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761893423
+      }
+    ],
+    "**T1.3** `[VERIFY]` `overwrite` snapshots first and fails closed with `SNAPSHOT_FAILED` (HTTP 500). [§5.1] NR7.1, NR7.2": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761894521
+      }
+    ],
+    "**T1.4** `[VERIFY]` Retention keeps the newest 50. A prune failure does not fail the save. [§5.1] NR7.4": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761895476
+      }
+    ],
+    "**T1.5** `[VERIFY]` `remove` and `restore` snapshot first and fail closed. History and restore endpoints. Restore is byte-exact. [§5.1] NR7.5, NR7.6": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761896530
+      }
+    ],
+    "**T1.6** `[VERIFY]` Concurrency test: parallel `PUT`s serialize, each snapshots. [§5.1] NR7.7": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761897549
+      }
+    ],
+    "**T1.8** `[VERIFY]` Server tests for the legacy routes exist (`legacyAiRoutes.test.ts`). NR8": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761898252
+      }
+    ],
+    "**T2.1** `[VERIFY]` `NewDocumentControl` near the title calls `createDocument` and opens the result. [§12] NR13.1, NR13.2": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761899326
+      }
+    ],
+    "**T2.3** `[VERIFY]` `WelcomePanel` in every view when no saved document is open. NR13.3": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761900726
+      }
+    ],
+    "**T2.4** `[VERIFY]` `HistoryMenu` lists snapshots and restores after confirmation. [§12] NR7.5": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761901280
+      }
+    ],
+    "**T2.5** `[VERIFY]` Chat Send is disabled with an explanation while no saved document is open. NR12.5": [
+      {
+        "executionId": "745f5eca-368d-4204-952e-3af32e2aaa93",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795761903546
+      }
+    ],
+    "**T1.9 (required)** Property P20: for any sequence of saves, restores and deletes on a temporary store, every successful overwrite has a byte-exact snapshot of the replaced file, at most 50 remain, and an injected snapshot failure leaves the document untouched. Extend `storageSnapshots.test.ts` with a `fast-check` model. Temporary directories only. [§17 P20] NR7.1 to NR7.6": [
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795785458574
+      },
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795786249249
+      }
+    ],
+    "**T2.2** `[VERIFY]` \"+ New document\" at the top of the Documents sidebar, most recent first. NR13.1": [
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795785458718
+      },
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795786249749
+      }
+    ],
+    "**T2.6** Manual check in the sandbox: create, rename, edit, reload, restore. NR13.2": [
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795785471194
+      },
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795786250849
+      }
+    ],
+    "**T1.7** `[VERIFY]` Legacy `/api/ai/edit` is dry-run (`persisted: false`, `Deprecation` header). `editAIDocument` does not replace the open document. `/api/ai/generate` is proposal-only: it persists nothing and returns a generated document as a proposal. [§5.4] NR8.1, NR8.3": [
+      {
+        "executionId": "5f846fb6-82ca-4ace-a7ae-2295d6e9f885",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795786251841
+      }
+    ],
+    "**T13.16** Authentication library spike and decision record: verify the checklist in design §16.3.2 in a sandbox against Express 5, document the result and the chosen library (Better Auth recommended) or the fallback. No production wiring, no real emails. Required for launch. [§16.3.2] NR15.1": [
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795789194742
+      },
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791885332
+      }
+    ],
+    "**T13.15** Pause the gateway on repeated ledger write failures (fail closed), with a mock-fs failure test, recovery test and no leakage test. Release gate: hosted release requires it. NR15.20": [
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795789194866
+      },
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791885586
+      }
+    ],
+    "**T13.1** Hosted mode configuration and start-up checks: `OMNI_MODE`, hosted data root that may not be or lie inside `server/data`, origin allow-list, `OMNI_AUTH_SECRET`, `PUBLIC_BASE_URL`, email provider settings, unverified-account TTL, explicit budget and release flag. Hosted mode refuses to start when any required setting is missing, and refuses the file outbox sender. Local mode is unchanged. Required for launch. [§16.2, §16.3] NR15.5, NR15.12": [
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795789195559
+      },
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791887182
+      }
+    ],
+    "**T13.10** Same-origin API base for the hosted build, origin allow-list instead of open CORS, security headers, trusted proxy setting, request ids, log redaction. [§16.2] NR15.2, NR15.18": [
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795789196299
+      },
+      {
+        "executionId": "43eab575-639d-45e6-8c6c-258eaced0d2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791888482
+      }
+    ],
+    "**T13.17** Account store: SQLite schema at `<hostedRoot>/auth/auth.sqlite` with versioned migrations, startup check, opaque account ids, normalized unique emails, hosted-root guard. Tests on temp dirs. Required for launch. [§16.3] NR15.1, NR15.5": [
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791994511
+      },
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795792371801
+      }
+    ],
+    "**T13.18** EmailSender interface, FileOutboxSender (sandbox and tests only), provider implementation behind configuration (no credentials and no real sending in tests), email templates. Required for launch. [§16.3] NR15.2": [
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795791994679
+      },
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795792371961
+      }
+    ],
+    "**T13.19** Registration, email verification (hashed single-use 24 h tokens), resend limits, login, logout, session cookie flags and rotation, `GET /api/auth/me`. Required for launch. [§16.3] NR15.1, NR15.2": [
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795792372134
+      },
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795793825793
+      }
+    ],
+    "**T13.20** Password reset and recovery (hashed single-use 1 h tokens, revoke other sessions, uniform responses), change password, sign out everywhere. Required for launch. [§16.3] NR15.3": [
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795793825962
+      },
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795795467060
+      },
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796053532
+      }
+    ],
+    "**T13.2** OwnerIdentity interface and requireAuth/requireVerified middleware: the local/sandbox resolver returns the implicit owner; the hosted resolver reads the authenticated session; origin check on state-changing requests. Required for launch. [§16.3] NR15.1, NR15.4": [
+      {
+        "executionId": "83c2328a-1de7-4da8-9582-9d9ba7b47a49",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795793826264
+      },
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795795467394
+      },
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796054696
+      }
+    ],
+    "**T13.21** Brute-force and enumeration protections: progressive throttle and lockout per account and IP, dummy-hash timing equalisation, generic errors, security-event logging without secrets or emails. Required for launch. [§16.3, §16.5] NR15.3, NR15.18": [
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796057943
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796610198
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795799650648
+      }
+    ],
+    "**T13.3** Owner-scoped storage per accountId: every documents route, history, restore, delete and export stays inside the caller's workspace. Another account's id behaves like a missing one. Local mode keeps one implicit owner on the existing data root. Phase 1 snapshot rules apply per account. Required for launch. [§16.4] NR15.4": [
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796058041
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796611655
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795800343544
+      }
+    ],
+    "**T13.9** Gemini tier and terms verification (release gate): I read the current Gemini API terms and pricing for your tier and write a short report with sources and date. You confirm the tier and billing state in Google AI Studio. No assumption of privacy. Start early, together with T12.8. [§16.7] NR15.10": [
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796058862
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796610357
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795799650785
+      }
+    ],
+    "**T13.22** Account frontend: AuthProvider, sign-up (with AI privacy notice and terms link), sign-in, verify-email landing, forgot and reset pages, account menu (sign out, sign out everywhere, export, delete). Signed-out hosted state shows only auth screens; local mode shows no auth UI. Required for launch. [§16.3] NR15.1, NR15.9": [
+      {
+        "executionId": "48db0009-22fc-4554-a503-7ebb8d6829bc",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796059864
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795796610555
+      },
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795799651970
+      }
+    ],
+    "**T13.11** Abuse protection v1: login, registration, resend and reset throttling, per-IP backstop, per-account limits wired to the gateway, body size caps. The invisible challenge stays deferred. Required for launch. [§16.5] NR15.18": [
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795799653305
+      }
+    ],
+    "**T13.8** AI privacy notice: plain words that AI processing sends content to Google, shown at registration, before first AI use and reachable afterwards, worded from the verified terms. [§16.7] NR15.9": [
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795799654356
+      }
+    ],
+    "**T13.4** Storage fairness caps per workspace (document count, size per document, total), friendly message when reached. [§16.4, §16.12] NR15.18": [
+      {
+        "executionId": "0ebe0999-d3c8-4db7-a8d6-db184a58cf2e",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795800343652
+      },
+      {
+        "executionId": "bab406d8-db3c-4755-a633-49b70431cf60",
+        "chatSessionId": "sess_4083610b-d696-40ae-809c-e31c78ffaea6",
+        "timestamp": 1795801803232
+      }
+    ]
+  }
+}

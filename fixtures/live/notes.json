@@ -1,0 +1,63 @@
+{
+  "id": "live-notes",
+  "title": "Notes on Urban Beekeeping",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-26T09:00:00.000Z",
+  "updatedAt": "2026-11-26T09:00:00.000Z",
+  "blocks": [
+    { "id": "block-1", "type": "heading", "content": "Background" },
+    {
+      "id": "block-2",
+      "type": "paragraph",
+      "content": "Urban beekeeping is the keeping of honey bee colonies in cities, usually on rooftops, balconies and in community gardens. City colonies often find a wide range of flowering plants in parks and private gardens, and some beekeepers report that their urban hives produce honey with a different flavour from rural hives."
+    },
+    { "id": "block-3", "type": "heading", "content": "Bee Types in a Colony" },
+    {
+      "id": "block-4",
+      "type": "list",
+      "content": [
+        "Queen: The single egg-laying female of a colony, which can live for several years.",
+        "Workers: Female bees that gather nectar and pollen, feed larvae and guard the hive.",
+        "Drones: Male bees whose only role is to mate with queens from other colonies."
+      ]
+    },
+    { "id": "block-5", "type": "heading", "content": "Public Views and Concerns" },
+    {
+      "id": "block-6",
+      "type": "paragraph",
+      "content": "Neighbours sometimes worry about stings, and local councils differ in what they allow. Honey bees are generally gentle when they are foraging, and most stings happen close to the hive. Many cities encourage beekeeping because bees support the pollination of fruit trees and vegetable plots in nearby gardens."
+    },
+    { "id": "block-7", "type": "heading", "content": "Facts About Honey" },
+    {
+      "id": "block-8",
+      "type": "list",
+      "content": [
+        "A single worker bee produces only a small fraction of a teaspoon of honey in her lifetime.",
+        "Honey keeps for a very long time because it contains little water and is slightly acidic.",
+        "The colour and taste of honey depend on the flowers that the bees visit.",
+        "A strong colony can store more honey than it needs for its own winter food."
+      ]
+    },
+    { "id": "block-9", "type": "heading", "content": "Common Challenges" },
+    {
+      "id": "block-10",
+      "type": "paragraph",
+      "content": "City beekeepers report that the main difficulties are limited space, heat on rooftops and the cost of equipment. Pests such as the varroa mite affect colonies in every setting. Pollution is a concern in some districts, although studies of urban honey have often found levels that are similar to those in the countryside."
+    },
+    { "id": "block-11", "type": "heading", "content": "Why It Matters" },
+    {
+      "id": "block-12",
+      "type": "paragraph",
+      "content": "Interest in urban beekeeping has grown with public concern about declining pollinators. Supporters see hives as a way to connect city residents with nature and with the food system. Critics argue that managed honey bees can compete with wild bees for flowers, so planting more flowers is described as the most helpful action for all pollinators."
+    }
+  ],
+  "relationships": [
+    { "id": "rel-1", "sourceBlockId": "block-1", "targetBlockId": "block-2", "type": "parent-child" },
+    { "id": "rel-2", "sourceBlockId": "block-3", "targetBlockId": "block-4", "type": "parent-child" },
+    { "id": "rel-3", "sourceBlockId": "block-5", "targetBlockId": "block-6", "type": "parent-child" },
+    { "id": "rel-4", "sourceBlockId": "block-7", "targetBlockId": "block-8", "type": "parent-child" },
+    { "id": "rel-5", "sourceBlockId": "block-9", "targetBlockId": "block-10", "type": "parent-child" },
+    { "id": "rel-6", "sourceBlockId": "block-11", "targetBlockId": "block-12", "type": "parent-child" }
+  ],
+  "views": {}
+}

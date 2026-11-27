@@ -62,19 +62,23 @@ async function renameWithRetry(from: string, to: string, deps: AtomicWriteDeps):
   }
 }
 
-export async function writeJsonAtomic(
+/**
+ * Same guarantees as writeJsonAtomic, for content that is already serialised.
+ * A string is written as UTF-8; bytes are written exactly as given (used to
+ * restore a snapshot byte for byte).
+ */
+export async function writeFileAtomic(
   filePath: string,
-  data: unknown,
+  content: string | Uint8Array,
   deps: AtomicWriteDeps = defaultDeps
 ): Promise<void> {
-  // Serialise first: if this throws, nothing has been touched.
-  const json = JSON.stringify(data, null, 2);
   const tempPath = temporaryPathFor(filePath);
   let handle: Awaited<ReturnType<typeof open>> | undefined;
 
   try {
     handle = await deps.open(tempPath, "wx"); // fail rather than reuse an existing file
-    await handle.writeFile(json, "utf-8");
+    if (typeof content === "string") await handle.writeFile(content, "utf-8");
+    else await handle.writeFile(content);
     await handle.sync(); // data on disk before it becomes visible under the real name
     await handle.close();
     handle = undefined;
@@ -84,4 +88,14 @@ export async function writeJsonAtomic(
     await deps.unlink(tempPath).catch(() => {}); // may not exist if open failed
     throw error;
   }
+}
+
+export async function writeJsonAtomic(
+  filePath: string,
+  data: unknown,
+  deps: AtomicWriteDeps = defaultDeps
+): Promise<void> {
+  // Serialise first: if this throws, nothing has been touched.
+  const json = JSON.stringify(data, null, 2);
+  await writeFileAtomic(filePath, json, deps);
 }

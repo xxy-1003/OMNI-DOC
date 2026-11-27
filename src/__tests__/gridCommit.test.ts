@@ -75,56 +75,48 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Grid block edits", () => {
-  it("editing a paragraph updates canonical content and saves", async () => {
-    expect(commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "Edited in Grid")).toBe("committed");
-    expect(block("p").content).toBe("Edited in Grid");
+describe("Grid commit guards", () => {
+  it("editing a cell updates canonical content and saves", async () => {
+    expect(commitGridEdit("doc-1", cell(0, 0), "1", "Edited in Grid")).toBe("committed");
+    expect((block("t").content as { rows: string[][] }).rows[0][0]).toBe("Edited in Grid");
     await flush();
     expect(mockSave).toHaveBeenCalledTimes(1);
-    expect(mockSave.mock.calls[0][0].blocks.find((b) => b.id === "p")!.content).toBe("Edited in Grid");
-  });
-
-  it("editing a list keeps blank items and the ordered flag", () => {
-    const original = readTargetValue("doc-1", { kind: "block", blockId: "l" })!;
-    expect(original).toBe("a\n\nc");
-    commitGridEdit("doc-1", { kind: "block", blockId: "l" }, original, "a\n\nc\nd");
-    expect(block("l")).toEqual({ id: "l", type: "list", content: ["a", "", "c", "d"], ordered: true });
-  });
-
-  it("heading edits keep the level and stay single-line", () => {
-    commitGridEdit("doc-1", { kind: "block", blockId: "h" }, "Title", "New\ntitle");
-    expect(block("h")).toEqual({ id: "h", type: "heading", content: "New title", level: 2 });
   });
 
   it("an unchanged draft never overwrites a newer canonical value", async () => {
-    // Someone else changed the paragraph after the Grid edit started.
-    await state().updateContentBlock("p", { content: "Newer" });
+    // Someone else changed the cell after the Grid edit started.
+    await state().updateContentBlock("t", { content: setCell(block("t").content as never, 0, 0, "Newer") });
     mockSave.mockClear();
-    expect(commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "Para")).toBe("unchanged");
-    expect(block("p").content).toBe("Newer");
+    expect(commitGridEdit("doc-1", cell(0, 0), "1", "1")).toBe("unchanged");
+    expect((block("t").content as { rows: string[][] }).rows[0][0]).toBe("Newer");
     await flush();
     expect(mockSave).not.toHaveBeenCalled();
   });
 
-  it("skips drafts for a deleted block or another document", () => {
+  it("rejects a draft whose starting value was changed elsewhere (draft kept)", async () => {
+    await state().updateContentBlock("t", { content: setCell(block("t").content as never, 0, 0, "Newer") });
     const before = state().document;
-    expect(commitGridEdit("doc-1", { kind: "block", blockId: "gone" }, "", "x")).toBe("skipped");
-    expect(commitGridEdit("doc-2", { kind: "block", blockId: "p" }, "Para", "x")).toBe("skipped");
+    expect(() => commitGridEdit("doc-1", cell(0, 0), "1", "x")).toThrow(/changed elsewhere/);
     expect(state().document).toBe(before);
   });
 
-  it("rejects (draft kept) when the block can no longer be edited as text", async () => {
-    await state().updateContentBlock("p", { type: "table", content: { columns: ["A"], rows: [] } });
+  it("skips drafts for a deleted block or another document", () => {
     const before = state().document;
-    expect(() => commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "x")).toThrow(/kept/);
+    expect(commitGridEdit("doc-1", { ...cell(0, 0), blockId: "gone" }, "", "x")).toBe("skipped");
+    expect(commitGridEdit("doc-2", cell(0, 0), "1", "x")).toBe("skipped");
     expect(state().document).toBe(before);
-    expect(state().error).toMatch(/kept/);
+  });
+
+  it("rejects a draft aimed at a block that is not a table (nothing written)", () => {
+    const before = state().document;
+    expect(() => commitGridEdit("doc-1", { ...cell(0, 0), blockId: "p" }, "Para", "x")).toThrow(/kept/);
+    expect(state().document).toBe(before);
   });
 
   it("rejects while a document is loading and leaves the document unchanged", () => {
     useDocumentStore.setState({ isLoading: true });
     const before = state().document;
-    expect(() => commitGridEdit("doc-1", { kind: "block", blockId: "p" }, "Para", "x")).toThrow(/loading/);
+    expect(() => commitGridEdit("doc-1", cell(0, 0), "1", "x")).toThrow(/loading/);
     expect(state().document).toBe(before);
   });
 });

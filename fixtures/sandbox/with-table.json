@@ -1,0 +1,36 @@
+{
+  "id": "fixture-with-table",
+  "title": "Tea comparison (document with a table)",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-20T09:00:00.000Z",
+  "updatedAt": "2026-11-20T09:00:00.000Z",
+  "blocks": [
+    { "id": "t-h1", "type": "heading", "content": "Tea comparison", "level": 1 },
+    {
+      "id": "t-p1",
+      "type": "paragraph",
+      "content": "Teas differ in **caffeine** and in *steeping time*. The table below compares three common kinds."
+    },
+    {
+      "id": "t-table",
+      "type": "table",
+      "content": {
+        "columns": ["Tea", "Caffeine", "Steeping time"],
+        "rows": [
+          ["Green", "Medium", "2 min"],
+          ["Black", "High", "4 min"],
+          ["Herbal", "None", "5 min"]
+        ]
+      }
+    },
+    { "id": "t-h2", "type": "heading", "content": "How to brew", "level": 2 },
+    {
+      "id": "t-list",
+      "type": "list",
+      "ordered": true,
+      "content": ["Boil the water", "Steep for the time in the table", "Remove the leaves", "Serve"]
+    }
+  ],
+  "relationships": [],
+  "views": {}
+}

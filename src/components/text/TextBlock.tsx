@@ -20,12 +20,20 @@ import {
 } from "../../core/document/blockConversion";
 import { isCanonicalTable } from "../../core/document/tableUtils";
 import { blockTypeLabel } from "../shared/blockUtils";
-import { renderInline, toggleMarker, type InlineMarker } from "./inlineFormat";
+import type { SelectionGestureModifiers } from "../shared/selectionModel";
+import { renderInlineText, toggleMarker, type InlineMarker } from "../../core/format/inline";
 import { useBlockDraft } from "./useBlockDraft";
 
 // ---------------------------------------------------------------------------
 // Types shared with TextView
 // ---------------------------------------------------------------------------
+
+/**
+ * The block types the Text editor offers. Concept, Process and Decision belong to the Mind Map and
+ * Flowchart views, so they are not offered here. (convertBlock still understands them.)
+ */
+const NOT_TEXT_KINDS: readonly TextBlockKind[] = ["concept", "process", "decision"];
+const TEXT_EDITOR_KINDS = TEXT_BLOCK_KINDS.filter((option) => !NOT_TEXT_KINDS.includes(option.kind));
 
 export type Caret = number | "start" | "end";
 
@@ -57,7 +65,11 @@ export interface TextBlockActions {
   remove: (block: ContentBlock) => void;
   repairShape: (block: ContentBlock) => void;
   registerFormatter: (blockId: string, formatter: Formatter | null) => void;
+  select: (blockId: string, modifiers: SelectionGestureModifiers) => void;
 }
+
+/** Clicks on these never change the block selection (editing / controls). */
+const SELECTION_IGNORED = "textarea, input, select, button, a, .text-block__display";
 
 interface TextBlockProps {
   block: ContentBlock;
@@ -65,7 +77,12 @@ interface TextBlockProps {
   total: number;
   documentId: string;
   relationshipCount: number;
+  /** Where this block is used in other views, e.g. "Mind Map (3)". */
+  usedIn?: string[];
+  /** Highlighted because a selected block in another view is linked to it. */
+  isLinked?: boolean;
   isActive: boolean;
+  isSelected: boolean;
   readOnly: boolean;
   focusRequest: FocusRequest | null;
   actions: TextBlockActions;
@@ -128,15 +145,24 @@ function placeholderFor(block: ContentBlock): string {
 // ---------------------------------------------------------------------------
 
 export function TextBlock(props: TextBlockProps) {
-  const { block, index, total, relationshipCount, readOnly, actions } = props;
+  const { block, index, total, relationshipCount, usedIn = [], readOnly, actions } = props;
   const kind = blockKind(block);
   const isList = block.type === "list" && Array.isArray(block.content);
   const isText = isTextBlockType(block.type) && typeof block.content === "string";
 
   return (
     <div
-      className={`text-block text-block--${block.type}${props.isActive ? " text-block--active" : ""}`}
+      className={`text-block text-block--${block.type}${props.isActive ? " text-block--active" : ""}${props.isSelected ? " is-block-selected" : ""}${props.isLinked ? " is-block-linked" : ""}`}
       data-block-id={block.id}
+      aria-selected={props.isSelected}
+      onMouseDown={(e) => {
+        // Avoid native text selection on Shift-click range selection.
+        if (e.shiftKey && !(e.target as Element).closest(SELECTION_IGNORED)) e.preventDefault();
+      }}
+      onClick={(e) => {
+        if ((e.target as Element).closest(SELECTION_IGNORED)) return;
+        actions.select(block.id, { shift: e.shiftKey, ctrlOrMeta: e.ctrlKey || e.metaKey });
+      }}
     >
       <div className="text-block__controls" aria-label="Block controls">
         <select
@@ -148,7 +174,7 @@ export function TextBlock(props: TextBlockProps) {
           onChange={(e) => actions.convert(block, e.target.value as TextBlockKind)}
         >
           {kind === null && <option value="">{blockTypeLabel(block.type)}</option>}
-          {TEXT_BLOCK_KINDS.map((option) => (
+          {TEXT_EDITOR_KINDS.map((option) => (
             <option key={option.kind} value={option.kind}>
               {option.label}
             </option>
@@ -188,6 +214,11 @@ export function TextBlock(props: TextBlockProps) {
           >
             <Icon path="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1" />
             {relationshipCount}
+          </span>
+        )}
+        {usedIn.length > 0 && (
+          <span className="text-block__used" title="Blocks in other views were made from this text">
+            Used in {usedIn.join(", ")}
           </span>
         )}
       </div>
@@ -329,7 +360,7 @@ function TextContentEditor({
           onFocus={() => actions.activate(block.id)}
           onClick={() => actions.activate(block.id)}
         >
-          {value ? renderInline(value) : <span className="text-placeholder">{placeholderFor(block)}</span>}
+          {value ? renderInlineText(value) : <span className="text-placeholder">{placeholderFor(block)}</span>}
         </div>
       </div>
     );
@@ -531,7 +562,7 @@ function ListContentEditor({
       >
         {items.map((item, i) => (
           <li key={i}>
-            {item ? renderInline(item) : <span className="text-placeholder">List item</span>}
+            {item ? renderInlineText(item) : <span className="text-placeholder">List item</span>}
           </li>
         ))}
       </ListTag>
@@ -604,7 +635,7 @@ function StructuredPreview({
             <thead>
               <tr>
                 {content.columns.map((c, i) => (
-                  <th key={i}>{c}</th>
+                  <th key={i}>{renderInlineText(c)}</th>
                 ))}
               </tr>
             </thead>
@@ -612,7 +643,7 @@ function StructuredPreview({
               {previewRows.map((row, r) => (
                 <tr key={r}>
                   {row.map((cell, c) => (
-                    <td key={c}>{cell}</td>
+                    <td key={c}>{renderInlineText(cell)}</td>
                   ))}
                 </tr>
               ))}

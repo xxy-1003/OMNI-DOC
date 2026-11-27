@@ -1,0 +1,71 @@
+{
+  "id": "fixture-unknown-fields",
+  "title": "Unknown fields at every level",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-21T09:00:00.000Z",
+  "updatedAt": "2026-11-21T09:00:00.000Z",
+  "x-doc-owner": { "team": "fixture", "tags": ["a", "b"] },
+  "blocks": [
+    { "id": "u-h1", "type": "heading", "content": "Notes", "level": 1, "x-block-note": "keep me" },
+    {
+      "id": "u-p1",
+      "type": "paragraph",
+      "content": "Plain text paragraph that the test edits.",
+      "x-block-meta": { "reviewed": true, "score": 3 }
+    },
+    {
+      "id": "u-p2",
+      "type": "paragraph",
+      "content": "A second paragraph that stays untouched.",
+      "x-block-flag": 7
+    },
+    {
+      "id": "u-table",
+      "type": "table",
+      "content": {
+        "columns": ["Name", "Value"],
+        "rows": [["a", "1"], ["b", "2"]],
+        "x-content-widths": [120, 80]
+      },
+      "x-table-style": "striped"
+    },
+    {
+      "id": "u-concept",
+      "type": "concept",
+      "content": "Idea",
+      "origin": { "method": "ai-new", "refs": [], "x-origin-model": "none" },
+      "x-concept-color": "blue"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "u-r1",
+      "sourceBlockId": "u-h1",
+      "targetBlockId": "u-p1",
+      "type": "parent-child",
+      "label": "has",
+      "x-rel-weight": 0.5
+    },
+    {
+      "id": "u-r2",
+      "sourceBlockId": "u-h1",
+      "targetBlockId": "u-p2",
+      "type": "related",
+      "x-rel-note": { "why": "fixture" }
+    }
+  ],
+  "views": {
+    "mindMap": {
+      "nodePositions": {
+        "u-h1": { "x": 10, "y": 20, "x-pos-pinned": true },
+        "u-p1": { "x": 30, "y": 40 }
+      },
+      "x-view-zoom": 1.5
+    },
+    "flowchart": {
+      "nodePositions": { "u-p2": { "x": 5, "y": 6 } },
+      "x-view-direction": "TB"
+    },
+    "x-grid": { "columnWidths": { "u-table": [120, 80] } }
+  }
+}

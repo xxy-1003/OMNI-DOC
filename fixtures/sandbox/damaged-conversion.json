@@ -1,0 +1,25 @@
+{
+  "id": "fixture-damaged-conversion",
+  "title": "The Benefits of Artificial Intelligence in Education (damaged-conversion shape)",
+  "schemaVersion": 1,
+  "createdAt": "2026-11-13T06:41:20.138Z",
+  "updatedAt": "2026-11-22T03:11:26.158Z",
+  "blocks": [
+    { "id": "block-3", "type": "heading", "content": "Key Benefits of AI in Education" },
+    { "id": "concept-root", "type": "concept", "content": "AI in Education" },
+    { "id": "concept-personalized", "type": "concept", "content": "Personalized Learning" },
+    { "id": "concept-admin", "type": "concept", "content": "Administrative Efficiency" },
+    { "id": "concept-grading", "type": "concept", "content": "Automated Grading" },
+    { "id": "concept-tutoring", "type": "concept", "content": "Adaptive Tutoring" }
+  ],
+  "relationships": [
+    { "id": "r-1", "sourceBlockId": "concept-root", "targetBlockId": "concept-personalized", "type": "parent-child" },
+    { "id": "r-2", "sourceBlockId": "concept-root", "targetBlockId": "concept-admin", "type": "parent-child" },
+    { "id": "r-3", "sourceBlockId": "concept-admin", "targetBlockId": "concept-grading", "type": "parent-child" },
+    { "id": "r-4", "sourceBlockId": "concept-personalized", "targetBlockId": "concept-tutoring", "type": "parent-child" }
+  ],
+  "views": {
+    "mindMap": { "nodePositions": { "block-3": { "x": 730.6666259765625, "y": 585.884572681199 } } },
+    "flowchart": { "nodePositions": { "block-3": { "x": 930, "y": 105.33334350585938 } } }
+  }
+}

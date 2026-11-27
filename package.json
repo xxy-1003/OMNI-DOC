@@ -9,7 +9,16 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "live:dry-run": "npm --prefix server run live:dry-run",
+    "live:preflight": "npm --prefix server run live:preflight",
+    "live:extract-dry-run": "npm --prefix server run live:extract-dry-run",
+    "live:extract": "npm --prefix server run live:extract",
+    "check:bundle": "node scripts/checkBundleSecrets.mjs",
+    "sandbox:seed": "node scripts/sandbox.mjs seed",
+    "sandbox:server": "node scripts/sandbox.mjs server",
+    "sandbox:web": "node scripts/sandbox.mjs web",
+    "sandbox:verify": "node scripts/sandbox.mjs verify"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -27,6 +36,7 @@
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
+    "fast-check": "^4.10.2",
     "globals": "^17.13.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",

@@ -85,10 +85,10 @@ export function deleteBlock(
     views: {
       ...document.views,
       ...(document.views.mindMap
-        ? { mindMap: { nodePositions: mindMapPositions } }
+        ? { mindMap: { ...document.views.mindMap, nodePositions: mindMapPositions } }
         : {}),
       ...(document.views.flowchart
-        ? { flowchart: { nodePositions: flowchartPositions } }
+        ? { flowchart: { ...document.views.flowchart, nodePositions: flowchartPositions } }
         : {}),
     },
   });
@@ -106,6 +106,7 @@ export type NewBlockInput = {
   content: ContentBlock["content"];
   level?: ContentBlock["level"];
   ordered?: ContentBlock["ordered"];
+  origin?: ContentBlock["origin"];
 };
 
 // Insert a new block at a specific position (index is clamped to the valid
@@ -127,6 +128,7 @@ export function insertBlockAt(
     content: input.content,
     ...(input.level !== undefined ? { level: input.level } : {}),
     ...(input.ordered !== undefined ? { ordered: input.ordered } : {}),
+    ...(input.origin !== undefined ? { origin: input.origin } : {}),
   };
 
   const position = clampIndex(index, document.blocks.length);
@@ -194,7 +196,8 @@ export function addRelationship(
   sourceBlockId: string,
   targetBlockId: string,
   type: Relationship["type"],
-  label?: string
+  label?: string,
+  id?: string
 ): AddRelationshipResult {
   if (sourceBlockId === targetBlockId) {
     return { ok: false, error: "SELF_CONNECTION" };
@@ -216,7 +219,7 @@ export function addRelationship(
   }
 
   const newRelationship: Relationship = {
-    id: crypto.randomUUID(),
+    id: id ?? crypto.randomUUID(),
     sourceBlockId,
     targetBlockId,
     type,
@@ -279,10 +282,12 @@ export function setNodePosition(
     ...document,
     views: {
       ...document.views,
+      // Spread the existing view entry and position so unknown fields on them are kept (O11).
       [view]: {
+        ...document.views[view],
         nodePositions: {
           ...currentPositions,
-          [blockId]: position,
+          [blockId]: { ...currentPositions[blockId], ...position },
         },
       },
     },
@@ -301,7 +306,8 @@ export function setViewNodePositions(
     ...document,
     views: {
       ...document.views,
-      [view]: { nodePositions: positions },
+      // Only the positions are replaced; unknown fields on the view entry are kept (O11).
+      [view]: { ...document.views[view], nodePositions: positions },
     },
   });
 

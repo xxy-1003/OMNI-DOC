@@ -1,0 +1,36 @@
+/* Selected-block styling shared by Text, Grid, Mind Map and Flowchart views. */
+.is-block-selected {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+/* A block linked by provenance to a selected block, in another view or the same one. */
+.is-block-linked {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: 1px;
+}
+g.is-block-linked {
+  outline: none;
+}
+g.is-block-linked > rect,
+g.is-block-linked > path,
+g.is-block-linked > polygon,
+g.is-block-linked > ellipse {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+/* SVG nodes: outline does not apply to <g>, so tint the child shapes. */
+g.is-block-selected {
+  outline: none;
+  background-color: transparent;
+}
+
+g.is-block-selected > rect,
+g.is-block-selected > path,
+g.is-block-selected > polygon,
+g.is-block-selected > ellipse {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
