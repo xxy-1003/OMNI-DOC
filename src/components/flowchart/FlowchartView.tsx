@@ -33,6 +33,7 @@ import { NodeInspector } from "../shared/NodeInspector";
 import { parseInline, renderSvg } from "../../core/format/inline";
 import { linkStatus } from "../../core/views/linkStatus";
 import { layoutLayers } from "../../core/layout/layers";
+import { flowchartCanvasSize } from "./flowchartCanvas";
 import { useEdgeLabelEdit } from "./useEdgeLabelEdit";
 import { flowchartFormattedLines } from "./flowchartLabel";
 
@@ -217,8 +218,20 @@ export function FlowchartView() {
   useEffect(() => {
     effectiveRef.current = positions;
   }, [positions]);
-  const canvasW = Math.max(CANVAS_W, layout.width + 2 * PAD_X);
-  const canvasH = Math.max(CANVAS_H, layout.height + 2 * PAD_Y);
+  // The canvas covers every node where it is drawn, including dragged ones, and each End pill
+  // (kiroween-demo-readiness R2, design Property 1).
+  const { width: canvasW, height: canvasH } = useMemo(
+    () =>
+      flowchartCanvasSize(
+        { width: layout.width, height: layout.height },
+        layout.nodes.flatMap((n) => {
+          const p = positions[n.id];
+          return p ? [{ x: p.x, y: p.y, width: n.width, height: n.height, isEnd: n.isEnd }] : [];
+        }),
+        { minWidth: CANVAS_W, minHeight: CANVAS_H, pad: PAD_Y, terminalGap: TERMINAL_GAP, terminalHeight: TERMINAL_H }
+      ),
+    [layout, positions]
+  );
 
   // ---------------------------------------------------------------------------
   // Local UI state
@@ -603,7 +616,10 @@ export function FlowchartView() {
         </div>
       )}
 
-      {/* SVG Canvas */}
+      {/* SVG Canvas. It sits inside its own scroll area: an <svg> is not a scroll container,
+          so styling the svg itself to scroll let the flex layout shrink it and clip the
+          lower nodes (kiroween-demo-readiness R2). */}
+      <div className="graph-scroll" data-view="flowchart">
       <svg
         className="graph-canvas"
         width={canvasW}
@@ -915,6 +931,7 @@ export function FlowchartView() {
           );
         })}
       </svg>
+      </div>
 
       {inspected && <NodeInspector blockId={inspected.id} view="flowchart" />}
 

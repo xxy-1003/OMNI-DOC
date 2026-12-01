@@ -5,6 +5,8 @@ import { useStore } from "zustand";
 import { useChatStore } from "../../store/chatStore";
 import type { ChatMessage } from "../../store/chatStore";
 import { useProposalStore } from "../../store/proposalStore";
+import { useDocumentStore } from "../../store/documentStore";
+import { belongsToOpenDocument } from "../../store/proposalVisibility";
 import { parseInline, renderReact } from "../../core/format/inline";
 import { shouldUndoOnShortcut } from "./chatInput";
 import { ConflictPrompt } from "./ConflictPrompt";
@@ -18,9 +20,17 @@ function MessageItem({ message }: { message: ChatMessage }) {
   const retry = useStore(useChatStore, (s) => s.retry);
   const applyProposal = useStore(useChatStore, (s) => s.applyProposal);
   const discardProposal = useStore(useChatStore, (s) => s.discardProposal);
+  const regenerateProposal = useStore(useChatStore, (s) => s.regenerateProposal);
   const requestMessageId = useStore(useProposalStore, (s) =>
     message.proposalId ? s.proposals[message.proposalId]?.requestMessageId : undefined,
   );
+  // A proposal for another document is not shown here, and has no controls (kiroween R20.1). Its
+  // status stays in the store, so the same card returns when its document is open again (R20.2).
+  const openDocumentId = useStore(useDocumentStore, (s) => s.document.id);
+  const elsewhere = useStore(useProposalStore, (s) => {
+    const p = message.proposalId ? s.proposals[message.proposalId] : undefined;
+    return !!p && !belongsToOpenDocument(p, openDocumentId);
+  });
 
   const { change, conflict, expansionNotice, proposalId } = message;
 
@@ -35,13 +45,18 @@ function MessageItem({ message }: { message: ChatMessage }) {
       {/* Inline formatting becomes React nodes; HTML in a reply stays literal text. */}
       <p className="chat-message__text">{renderReact(parseInline(message.text))}</p>
 
-      {proposalId && (
+      {proposalId && elsewhere && (
+        <p className="chat-message__notice" data-proposal-elsewhere={proposalId}>
+          This proposal belongs to another document. Open that document to review it.
+        </p>
+      )}
+      {proposalId && !elsewhere && (
         <ProposalCard
           proposalId={proposalId}
           chatBusy={pending !== null}
           onApply={(confirmed) => applyProposal(proposalId, confirmed)}
           onDiscard={() => discardProposal(proposalId)}
-          onRegenerate={requestMessageId ? () => void retry(requestMessageId) : undefined}
+          onRegenerate={requestMessageId ? () => void regenerateProposal(proposalId) : undefined}
         />
       )}
 

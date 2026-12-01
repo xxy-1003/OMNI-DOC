@@ -38,7 +38,7 @@ export function refChoices(
 
   const source = doc.blocks.find((b) => b.id === ref.blockId);
   if (source && ref.text === ref.aligned) {
-    if (ref.kind === "block" && contentHash(source.content) === ref.aligned) return { state: "ok", candidates: [] };
+    if (ref.kind === "block" && (contentHash(source.content) === ref.aligned || sourceText(source) === ref.aligned)) return { state: "ok", candidates: [] };
     if (ref.kind === "item" && sourceItems(source).includes(ref.aligned)) return { state: "ok", candidates: [] };
     if (ref.kind === "span" && sourceText(source).includes(ref.aligned)) return { state: "ok", candidates: [] };
   }

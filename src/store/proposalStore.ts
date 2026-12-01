@@ -105,11 +105,24 @@ function citedRefsOf(changeSet: ChangeSet): FreshnessSourceRef[] {
   return refs;
 }
 
+/**
+ * Which earlier proposals a new one replaces: those of the same group in the same document. The two
+ * legacy actions (edit, generate) share one group, as one legacy dock shows them.
+ */
+export function replacementGroup(source: ProposalSource): string {
+  return source === "legacy-edit" || source === "legacy-generate" ? "legacy" : source;
+}
+
 export interface ProposalState {
   proposals: Record<string, Proposal>;
   /** Oldest first. */
   order: string[];
-  /** Adds a pending proposal. Any other pending proposal is discarded: a newer request replaces it. */
+  /**
+   * Adds a pending proposal. A pending or stale proposal of the SAME document and the same kind of
+   * request (see `replacementGroup`) is discarded: a newer request of that kind replaces it. A new
+   * Extract therefore replaces only earlier Extract proposals; chat, update and legacy proposals, and
+   * every proposal of another document, are left alone (kiroween R19.1, R20.4).
+   */
   add: (input: NewProposalInput) => Proposal;
   get: (id: string) => Proposal | undefined;
   pending: () => Proposal[];
@@ -150,7 +163,11 @@ export function createProposalStore() {
         set((s) => {
           const proposals = { ...s.proposals };
           for (const p of Object.values(proposals)) {
-            if (p.status === "pending" || p.status === "stale") {
+            if (
+              (p.status === "pending" || p.status === "stale") &&
+              p.documentId === proposal.documentId &&
+              replacementGroup(p.source) === replacementGroup(proposal.source)
+            ) {
               proposals[p.id] = { ...p, status: "discarded", staleReasons: undefined, note: "Replaced by a newer request." };
             }
           }

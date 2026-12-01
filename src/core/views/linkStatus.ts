@@ -95,7 +95,8 @@ function refState(ref: SourceRef, siblings: readonly SourceRef[], doc: StatusDoc
   if (source && ref.text === ref.aligned) {
     switch (ref.kind) {
       case "block":
-        if (contentHash(source.content) === ref.aligned) return "ok";
+        // Rule refs store the content hash; AI refs (server) store the block's full text.
+        if (contentHash(source.content) === ref.aligned || sourceText(source) === ref.aligned) return "ok";
         break;
       case "item":
         if (sourceItems(source).includes(ref.aligned)) return "ok";

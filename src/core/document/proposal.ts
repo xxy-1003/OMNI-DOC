@@ -12,6 +12,29 @@ import type { ChangeSet } from "@shared/assistant/changeSet";
 import { collectSourceTouches, describeSourceTouches, type SourceTouch } from "@shared/assistant/protection";
 import { isSourceBlock, ownerOf, type OwnerView } from "@shared/document/ownership";
 import { isContentEdited, linkStatus } from "../views/linkStatus";
+import { hashValue } from "./hash";
+import { alignedRowKeys, isCanonicalTable, type CanonicalTable } from "./tableUtils";
+
+/**
+ * For an AI table with row links (kiroween R21): does an update change a row that was edited by
+ * hand? Undefined when this cannot be told by row (no links, other columns, other row keys); the
+ * whole-table check then decides, as before. An edit in a row the update leaves alone does not count.
+ */
+function rowScopedEdit(block: ContentBlock, next: unknown): boolean | undefined {
+  const links = block.origin?.method === "ai" ? block.origin.rowSources : undefined;
+  if (!links || block.type !== "table" || !isCanonicalTable(block.content) || !isCanonicalTable(next)) return undefined;
+  const before = block.content as CanonicalTable;
+  const after = next as CanonicalTable;
+  const keys = alignedRowKeys(before);
+  const nextKeys = alignedRowKeys(after);
+  if (!keys || !nextKeys || JSON.stringify(keys) !== JSON.stringify(nextKeys)) return undefined;
+  if (JSON.stringify(before.columns) !== JSON.stringify(after.columns)) return undefined;
+  return keys.some((k, i) => {
+    if (JSON.stringify(before.rows[i]) === JSON.stringify(after.rows[i])) return false;
+    const link = links[k];
+    return !link || hashValue(before.rows[i]) !== link.generatedHash;
+  });
+}
 import { summarizeChangeSet, type ChangeSummary } from "./changeSet";
 import type { ContentBlock, OmniDocument } from "./types";
 
@@ -56,12 +79,15 @@ export function collectViewContentTouches(
   const status = { title: doc.title ?? "", blocks: doc.blocks };
   const seen = new Set<string>();
   const out: ViewContentTouch[] = [];
-  const consider = (id: string) => {
+  const consider = (id: string, nextContent?: unknown) => {
     const block = blocks.get(id);
     if (!block || seen.has(id) || isSourceBlock(block)) return;
     let kind: ViewContentTouch["kind"] | null = null;
+    const byRow = nextContent === undefined ? undefined : rowScopedEdit(block, nextContent);
     if (!block.origin) kind = "authored";
-    else {
+    else if (byRow !== undefined) {
+      if (byRow) kind = "edited";
+    } else {
       const s = linkStatus(block, status);
       // An unclear or missing source hides the "edited" part of the status, so the block's own hash decides.
       const edited = s === "edited" || s === "edited-and-source-changed" || ((s === "unresolved" || s === "missing") && isContentEdited(block));
@@ -78,7 +104,8 @@ export function collectViewContentTouches(
       const changes = op.changes as Record<string, unknown>;
       if (!block) continue;
       const changed = (["type", "content"] as const).some((k) => k in changes && JSON.stringify(changes[k]) !== JSON.stringify(block[k]));
-      if (changed) consider(op.id);
+      const typeChanged = "type" in changes && changes.type !== block.type;
+      if (changed) consider(op.id, typeChanged ? undefined : changes.content);
     }
   }
   return out;

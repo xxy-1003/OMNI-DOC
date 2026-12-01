@@ -2,6 +2,7 @@ import type { ApplyAssistantResult } from "./documentStore";
 import { useDocumentStore } from "./documentStore";
 import { useProposalStore, type Proposal, type ProposalState } from "./proposalStore";
 import type { UndoRecord } from "../core/document";
+import { belongsToOpenDocument } from "./proposalVisibility";
 
 /**
  * Apply and discard for Proposals. This is the only way a Proposal reaches a document.
@@ -170,7 +171,15 @@ async function applyNewDocument(proposal: Proposal, deps: ProposalDeps): Promise
   return { ok: false, reason: "failed", message, error: result.error };
 }
 
-/** Marks the proposal discarded. The document is not read, changed or saved. */
-export function discardProposal(proposalId: string, note?: string, deps: ProposalDeps = defaultDeps()): void {
+/**
+ * Marks the proposal discarded. The document is not read, changed or saved. Refused (false) for a
+ * Proposal of another document while that document is not open: a stale card must never discard it
+ * (kiroween R20.3).
+ */
+export function discardProposal(proposalId: string, note?: string, deps: ProposalDeps = defaultDeps()): boolean {
+  const proposal = deps.proposalStore.getState().get(proposalId);
+  if (!proposal) return false;
+  if (!belongsToOpenDocument(proposal, deps.documentStore.getState().document.id)) return false;
   deps.proposalStore.getState().discard(proposalId, note);
+  return true;
 }

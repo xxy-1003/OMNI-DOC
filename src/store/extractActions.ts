@@ -76,8 +76,9 @@ export function runExtraction(view: ExtractView, deps: ExtractDeps = defaultDeps
 
   if (result.empty || result.changeSet.operations.length === 0) {
     const reason = result.empty?.reason ?? "Nothing to extract.";
-    // The earlier proposal of this view is out of date by this run: drop it, create no new one.
-    proposals.discardPending("Replaced by a newer extraction.", isExtractor(view));
+    // The earlier proposal of this view IN THIS DOCUMENT is out of date by this run: drop it, create
+    // no new one. Another document's proposals are never touched (kiroween R19.2).
+    proposals.discardPending("Replaced by a newer extraction.", (p) => isExtractor(view)(p) && p.documentId === document.id);
     useExtractPanelStore.getState().setEmpty(view, { reason, documentId: document.id });
     return { kind: "empty", reason };
   }
@@ -99,10 +100,14 @@ export function runExtraction(view: ExtractView, deps: ExtractDeps = defaultDeps
   return { kind: "proposal", proposal };
 }
 
-/** Regenerate: re-runs the extractor against the current document. `add` supersedes the stale proposal. */
+/**
+ * Regenerate: re-runs the extractor against the current document. `add` supersedes the stale proposal.
+ * Refused (undefined) while another document is open: it would run on the wrong document (R19.4).
+ */
 export function regenerateExtraction(proposalId: string, deps: ExtractDeps = defaultDeps()): ExtractOutcome | undefined {
   const p = deps.proposalStore.getState().get(proposalId);
   if (!p || p.source !== "extractor" || !p.targetView || p.targetView === "text") return undefined;
+  if (deps.documentStore.getState().document.id !== p.documentId) return undefined;
   return runExtraction(p.targetView as ExtractView, deps);
 }
 

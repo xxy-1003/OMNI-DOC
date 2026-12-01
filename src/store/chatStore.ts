@@ -17,6 +17,34 @@ import { captureFreshness } from "../core/document";
 import "./proposalFreshness";
 import { useProposalStore } from "./proposalStore";
 import type { ProposalState } from "./proposalStore";
+import { belongsToOpenDocument } from "./proposalVisibility";
+import { linkAiTableRows, restrictTableUpdateToRow } from "../core/views/aiRowLinks";
+import type { ChangeSet } from "@shared/assistant/changeSet";
+
+/** Row links for each AI table an answer adds (kiroween R21). Other operations are left as they are. */
+function linkAiTablesInChangeSet(changeSet: ChangeSet, doc: OmniDocument): ChangeSet {
+  let changed = false;
+  const operations = changeSet.operations.map((op) => {
+    if (op.op !== "addBlock" || op.block.type !== "table") return op;
+    const linked = linkAiTableRows(op.block, doc);
+    if (linked === op.block) return op;
+    changed = true;
+    return { ...op, block: linked };
+  });
+  return changed ? { ...changeSet, operations } : changeSet;
+}
+
+/** "Update row": the answer's update of the table, reduced to the one row the user chose. */
+function restrictRowUpdate(changeSet: ChangeSet, doc: OmniDocument, rowKey: string): { ok: true; changeSet: ChangeSet } | { ok: false; reason: string } {
+  if (changeSet.operations.length !== 1) return { ok: false, reason: "the answer did not update exactly one table" };
+  const op = changeSet.operations[0];
+  if (op.op !== "updateBlock" || op.changes.content === undefined) return { ok: false, reason: "the answer did not update the table" };
+  const base = doc.blocks.find((b) => b.id === op.id);
+  if (!base) return { ok: false, reason: "the table no longer exists" };
+  const r = restrictTableUpdateToRow(base, op.changes.content, rowKey, doc);
+  if (!r.ok) return r;
+  return { ok: true, changeSet: { ...changeSet, operations: [{ ...op, changes: { ...op.changes, content: r.content, origin: r.origin } }] } };
+}
 import { useSelectionStore } from "./selectionStore";
 
 export const CHAT_TIMEOUT_MS = 60_000;
@@ -35,6 +63,8 @@ export type ChatMessage = {
   proposalId?: string;
   /** On the user message of an explicit update (not of a chat message): the blocks the user asked to update. */
   updateBlockIds?: string[];
+  /** "Update row" on an AI table with row links: only this row is taken from the answer (kiroween R21). */
+  updateRowKey?: string;
 };
 
 /** What `requestUpdate` did. Nothing is sent when no listed block can be updated by the AI. */
@@ -53,6 +83,8 @@ export type PendingRequest = {
   baseDocument: OmniDocument;
   /** Set only for an explicit update request. */
   updateBlockIds?: string[];
+  /** Set only for "Update row" on an AI table with row links. */
+  updateRowKey?: string;
 };
 
 export interface ChatState {
@@ -69,7 +101,7 @@ export interface ChatState {
    * message such as "update the mind map" cannot produce update operations (design 6.6, NR14.13).
    * The result is a normal chat Proposal (source "assistant", intent "update").
    */
-  requestUpdate: (blockIds: readonly string[]) => Promise<UpdateRequestOutcome>;
+  requestUpdate: (blockIds: readonly string[], opts?: { rowKey?: string }) => Promise<UpdateRequestOutcome>;
   newConversation: () => void;
   setExpanded: (v: boolean) => void;
   setDraft: (t: string) => void;
@@ -79,6 +111,11 @@ export interface ChatState {
   applyProposal: (proposalId: string, confirmed?: boolean) => Promise<void>;
   /** Discards a proposal. The document is not touched. */
   discardProposal: (proposalId: string) => void;
+  /**
+   * Re-sends the request that produced a proposal. Refused while another document is open, because the
+   * request would run against the wrong document (kiroween R20.3).
+   */
+  regenerateProposal: (proposalId: string) => Promise<void>;
 }
 
 type DocumentStoreState = ReturnType<typeof useDocumentStore.getState>;
@@ -199,6 +236,12 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
     // A response never changes the document. It becomes a Proposal the user reviews, and only
     // an explicit Apply (applyProposal below) reaches the document.
     const receiveResponse = (response: AssistantResponse, request: PendingRequest): void => {
+      // The answer belongs to the document the request was sent from, even if the user has switched
+      // documents since. An answer naming another document is refused (kiroween R20.5).
+      if (response.documentId !== request.baseDocument.id) {
+        errorMessage("The assistant answered for a different document. Nothing was changed.", request.messageId);
+        return;
+      }
       if (request.updateBlockIds) {
         const check = checkUpdateResponse(response.changeSet, request.updateBlockIds, request.baseDocument);
         if (!check.ok || (response.intent !== undefined && response.intent !== "update")) {
@@ -214,13 +257,26 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         append({ role: "assistant", text: response.reply });
         return;
       }
+      // "Update row": keep only the target row of the answer (kiroween R21).
+      let changeSet = response.changeSet;
+      if (request.updateBlockIds && request.updateRowKey !== undefined) {
+        const restricted = restrictRowUpdate(changeSet, request.baseDocument, request.updateRowKey);
+        if (!restricted.ok) {
+          errorMessage(`The row update was refused: ${restricted.reason}. Nothing was changed.`, request.messageId);
+          return;
+        }
+        changeSet = restricted.changeSet;
+      } else if (!request.updateBlockIds) {
+        // A table the assistant adds gets row links when every row matches one source block.
+        changeSet = linkAiTablesInChangeSet(changeSet, request.baseDocument);
+      }
       // An update replaces content whose cited source text may have changed already (that is why it is
       // updated). `captureFreshness` would require the old cited item or span to still exist, so the
       // snapshot would be stale from the start. The source block's hash (role "source") and the
       // derived block's hash and refs stay in the snapshot and still catch any later change.
       const updateFreshness = request.updateBlockIds
         ? (() => {
-            const captured = captureFreshness(request.baseDocument, response.changeSet);
+            const captured = captureFreshness(request.baseDocument, changeSet);
             return { documentId: captured.documentId, items: captured.items.filter((i) => i.kind !== "item" && i.kind !== "span") };
           })()
         : undefined;
@@ -228,10 +284,10 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         kind: "changes",
         source: "assistant",
         ...(updateFreshness ? { freshness: updateFreshness } : {}),
-        documentId: response.documentId,
+        documentId: request.baseDocument.id,
         baseDocument: request.baseDocument,
         reply: response.reply,
-        changeSet: response.changeSet,
+        changeSet,
         warnings: response.warnings ?? [],
         ...(response.intent ? { intent: response.intent } : {}),
         ...(response.targetView ? { targetView: response.targetView } : {}),
@@ -298,6 +354,7 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
       userMessage: ChatMessage,
       selectedBlockIds: string[],
       updateBlockIds?: readonly string[],
+      updateRowKey?: string,
     ): Promise<void> => {
       const doc = deps.documentStore.getState().document;
       const messages = get().messages;
@@ -319,8 +376,9 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         ...(updateBlockIds && updateBlockIds.length > 0 ? { intent: "update" as const, updateBlockIds: [...updateBlockIds] } : {}),
       };
 
-      // A new request replaces any assistant proposal still waiting for review.
-      proposals().discardPending("Replaced by a newer request.", (p) => p.source === "assistant");
+      // A new request replaces the assistant proposals of THIS document still waiting for review.
+      // Another document's proposals stay (kiroween R20.4).
+      proposals().discardPending("Replaced by a newer request.", (p) => p.source === "assistant" && p.documentId === doc.id);
 
       const abort = new AbortController();
       controller = abort;
@@ -333,6 +391,7 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
           requestView: get().activeView,
           baseDocument: doc,
           ...(request.updateBlockIds ? { updateBlockIds: request.updateBlockIds } : {}),
+          ...(request.updateBlockIds && updateRowKey !== undefined ? { updateRowKey } : {}),
         },
       });
       timer = deps.setTimeout(() => {
@@ -393,7 +452,7 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         set((s) => ({ messages: s.messages.filter((m) => m.id !== failed.id || m.role === "user") }));
         // Retrying an explicit update repeats that explicit action (same blocks, no selection).
         if (userMessage.updateBlockIds) {
-          await startRequest(userMessage, [], userMessage.updateBlockIds);
+          await startRequest(userMessage, [], userMessage.updateBlockIds, userMessage.updateRowKey);
           return;
         }
         // New selection snapshot; the message text is the same.
@@ -405,7 +464,7 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         await startRequest(userMessage, selectedBlockIds);
       },
 
-      requestUpdate: async (blockIds) => {
+      requestUpdate: async (blockIds, opts = {}) => {
         const skipped: Array<{ blockId: string; reason: string }> = [];
         if (get().pending) return { sent: false, skipped };
         // Only AI-built blocks whose sources resolve are sent. Rule-built blocks update without AI.
@@ -419,10 +478,14 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         const updateGate = noticeGate();
         if (updateGate !== true && !(await updateGate)) return { sent: false, skipped };
         if (get().pending) return { sent: false, skipped };
-        const text = `Update ${ids.length === 1 ? "this block" : `these ${ids.length} blocks`} from the text they came from.`;
-        const userMessage = append({ role: "user", text, updateBlockIds: ids });
+        const rowKey = opts.rowKey !== undefined && ids.length === 1 ? opts.rowKey : undefined;
+        const text =
+          rowKey !== undefined
+            ? "Update this table row from the text it came from."
+            : `Update ${ids.length === 1 ? "this block" : `these ${ids.length} blocks`} from the text they came from.`;
+        const userMessage = append({ role: "user", text, updateBlockIds: ids, ...(rowKey !== undefined ? { updateRowKey: rowKey } : {}) });
         set({ expanded: true });
-        await startRequest(userMessage, [], ids);
+        await startRequest(userMessage, [], ids, rowKey);
         return { sent: true, skipped };
       },
 
@@ -445,6 +508,8 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
         const forEpoch = epoch;
         const proposal = proposals().get(proposalId);
         if (!proposal) return;
+        // A stale card of another document must never act on it (kiroween R20.3).
+        if (!belongsToOpenDocument(proposal, deps.documentStore.getState().document.id)) return;
         const outcome = await applyProposalAction(
           proposalId,
           { confirmed },
@@ -485,10 +550,18 @@ export function createChatStore(deps: ChatDeps): StoreApi<ChatState> {
       },
 
       discardProposal: (proposalId) => {
+        // discardProposalAction refuses a proposal of another document (kiroween R20.3).
         discardProposalAction(proposalId, undefined, {
           documentStore: deps.documentStore,
           proposalStore: deps.proposalStore ?? useProposalStore,
         });
+      },
+
+      regenerateProposal: async (proposalId) => {
+        const proposal = proposals().get(proposalId);
+        if (!proposal?.requestMessageId) return;
+        if (!belongsToOpenDocument(proposal, deps.documentStore.getState().document.id)) return;
+        await get().retry(proposal.requestMessageId);
       },
 
       undo: async (recordId, resolution = { mode: "auto" }) => {

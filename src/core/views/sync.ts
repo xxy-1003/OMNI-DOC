@@ -30,6 +30,7 @@ import { flowchartLabel, parseDecision } from "./extract/flowchart";
 import { GRID_COLUMNS, gridRowCells } from "./extract/grid";
 import { isUsableMindMapLabel, listItemLabelInput } from "./extract/mindmap";
 import { contentHash, hasUnknownBaseline, isContentEdited, sourceItems, sourceText } from "./linkStatus";
+import { carryPassageIntoRow, changedPassage, isAiRowLinked } from "./aiRowLinks";
 import { resolveRef, similarity, type MatchRef, type MatchStatus, type RefMatch } from "./matching";
 
 type Doc = Pick<OmniDocument, "title" | "blocks">;
@@ -51,6 +52,7 @@ export type UpdateRefusal =
   | "low-confidence" // Update all only: a ref matched by similarity, not by exact, anchored or relocated
   | "mapping-broken" // the block no longer has the shape the rules assume
   | "invalid-label" // the recomputed label does not fit the limits
+  | "needs-ai" // AI table row: the source change cannot be carried into the row without the AI
   | "no-change"; // already in step
 
 export interface SyncContext {
@@ -104,6 +106,11 @@ export interface RuleUpdatePlan {
   rows?: RowChange[];
   /** The content (or an updated row) was edited by hand: needs the second confirmation (NR5.3). */
   needsConfirmation: boolean;
+  /**
+   * One row of an AI table with row links (kiroween R21). Only that row changes, so an edit in
+   * another row does not count as overwriting edited content.
+   */
+  rowScoped?: boolean;
 }
 
 export interface AiUpdatePlan {
@@ -312,6 +319,13 @@ function planBlock(block: ContentBlock | undefined, blockId: string, doc: Doc, c
   // but Update all skips it, and a single-block update asks for the second confirmation.
   const unknown = hasUnknownBaseline(block);
   if (mode.strict && unknown) return fail(blockId, "baseline-unknown");
+
+  // One row of an AI table with validated row links (kiroween R21). The whole-table AI update stays
+  // the path for the table banner and for tables without row links.
+  if (block.type === "table" && origin.method === "ai" && ctx.rowKey !== undefined && isAiRowLinked(block)) {
+    const plan = planAiRow(block, doc, ctx.rowKey);
+    return plan.ok && unknown ? { ...plan, needsConfirmation: true } : plan;
+  }
 
   if (block.type === "table" && origin.method === "rule") {
     const plan = planTable(block, doc, mode, ctx.rowKey);
@@ -527,6 +541,68 @@ function planTable(block: ContentBlock, doc: Doc, mode: Mode, onlyRow?: string):
     refs,
     rows,
     needsConfirmation: updated.some((r) => r.edited),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// One row of an AI table with row links (kiroween R21)
+// ---------------------------------------------------------------------------
+
+/**
+ * Updates one linked row of an AI table without the AI, when that is safe: the row's source block
+ * changed in one passage (widened to whole words) and that old passage appears, exactly once, in a
+ * cell of the row. Only that row changes. Every other row, the columns and the row keys stay as they
+ * are. Otherwise the plan is refused with "needs-ai", and the caller asks the AI for the row.
+ */
+export function planAiRow(block: ContentBlock, doc: Doc, rowKey: string): BlockPlan {
+  const blockId = block.id;
+  const origin = block.origin as Origin;
+  const table = block.content as { rows: string[][]; rowKeys: string[] };
+  const keys = alignedRowKeys(table);
+  const links = origin.rowSources;
+  const index = keys ? keys.indexOf(rowKey) : -1;
+  const link = links?.[rowKey];
+  if (!keys || !links || index < 0 || !link) return fail(blockId, "mapping-broken");
+  const target = doc.blocks.find((b) => b.id === link.blockId);
+  if (!target) return fail(blockId, "missing");
+  const now = sourceText(target);
+  const passage = changedPassage(link.text, now);
+  if (!passage) return fail(blockId, "no-change");
+  const row = table.rows[index];
+  const nextRow = carryPassageIntoRow(row, passage);
+  if (!nextRow) return fail(blockId, "needs-ai");
+
+  const edited = hashValue(row) !== link.generatedHash;
+  const nextRows = table.rows.map((r, i) => (i === index ? nextRow : r));
+  const content = { ...(structuredClone(block.content) as object), rows: nextRows } as ContentBlock["content"];
+  const nextLinks = { ...structuredClone(links), [rowKey]: { ...structuredClone(link), text: now, generatedHash: hashValue(nextRow) } };
+  // Another row still edited by hand keeps the table "edited": its old baseline stays.
+  const otherEdited = keys.some((k, i) => i !== index && links[k] !== undefined && hashValue(table.rows[i]) !== links[k].generatedHash);
+  const generatedHash = otherEdited && origin.generatedHash ? origin.generatedHash : contentHash(content);
+  // The table-level reference to this block follows the source; references to other blocks stay.
+  const refs: RefChange[] = origin.refs.map((ref, i) => {
+    const follows = ref.kind === "block" && ref.blockId === link.blockId && (ref.aligned === link.text || ref.aligned === ref.text);
+    const next = follows ? { ...ref, text: now, aligned: now } : ref;
+    return { index: i, kind: ref.kind, status: "exact", beforeText: ref.text, afterText: next.text, changed: follows && ref.text !== now, next };
+  });
+  const nextOrigin: Origin = { ...structuredClone(origin), refs: refs.map((r) => structuredClone(r.next)), rowSources: nextLinks, generatedHash };
+  const rows: RowChange[] = keys.map((key, i) => {
+    const before = table.rows[i].map(String);
+    if (i === index) return { key, action: "update", before, after: nextRow, edited };
+    const l = links[key];
+    return { key, action: "skipped", reason: "not-selected", before, after: before, edited: l ? hashValue(table.rows[i]) !== l.generatedHash : false };
+  });
+  return {
+    ok: true,
+    kind: "rule",
+    blockId,
+    changes: { content, origin: nextOrigin },
+    before: { content: block.content, ...(origin.generatedHash ? { generatedHash: origin.generatedHash } : {}) },
+    after: { content, generatedHash },
+    refs,
+    rows,
+    needsConfirmation: edited,
+    rowScoped: true,
   };
 }
 

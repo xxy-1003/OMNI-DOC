@@ -398,12 +398,20 @@
   gap: 8px;
 }
 
+/* The scroll area of a graph view. The svg inside keeps its natural size, so every node,
+   ending and label can be reached by scrolling (kiroween-demo-readiness R2). */
+.graph-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-bg);
+}
+
 .graph-canvas {
-  flex: 1;
+  flex: none;
   display: block;
   background: var(--color-bg);
   cursor: default;
-  overflow: auto;
 }
 
 .graph-error {
@@ -530,7 +538,7 @@
 
 .graph-edge-label {
   fill: var(--color-text-muted);
-  font-size: 10px;
+  font-size: 11px;
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
@@ -540,6 +548,16 @@
   stroke: var(--color-bg);
   stroke-width: 4px;
   stroke-linejoin: round;
+}
+
+/* Mind Map relationship labels: 12 px, and left-aligned beside a bracket lane (R3.3). */
+.graph-edge-label--mindmap {
+  font-size: 12px;
+  fill: var(--color-text);
+}
+
+.graph-edge-label--side {
+  text-anchor: start;
 }
 
 .graph-edge-label--dim {

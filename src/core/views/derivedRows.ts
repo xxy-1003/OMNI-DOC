@@ -11,6 +11,7 @@ import { alignedRowKeys } from "../document/tableUtils";
 import type { ContentBlock, OmniDocument } from "../document/types";
 import { GRID_COLUMNS } from "./extract/grid";
 import { rowLinkStatuses, type LinkStatus } from "./linkStatus";
+import { aiRowStatuses, isAiRowLinked } from "./aiRowLinks";
 
 export interface DerivedRow {
   /** The row key, or null when the keys do not line up with the rows. */
@@ -27,6 +28,13 @@ export interface DerivedTableInfo {
 /** Null when the block is not a derived table with a row mapping (or it is detached). */
 export function derivedTableInfo(block: ContentBlock, doc: Pick<OmniDocument, "title" | "blocks">): DerivedTableInfo | null {
   const origin = block.origin;
+  // An AI table with validated row links (kiroween R21). Without them, or when the row keys no longer
+  // line up, there is no row information and the table keeps its table-level behaviour.
+  if (isAiRowLinked(block)) {
+    const statuses = aiRowStatuses(block, doc) ?? {};
+    const keys = alignedRowKeys(block.content as { rows: unknown[]; rowKeys?: unknown }) as string[];
+    return { mappingBroken: false, rows: keys.map((key) => ({ key, status: statuses[key] ?? null })) };
+  }
   if (block.type !== "table" || !origin || origin.detached || origin.method !== "rule" || !origin.rowRefs) return null;
   const content = block.content;
   if (typeof content !== "object" || content === null || Array.isArray(content)) return null;

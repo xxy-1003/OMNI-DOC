@@ -14,6 +14,7 @@ import {
 } from "../../store/extractActions";
 import { applyProposal, discardProposal } from "../../store/proposalActions";
 import { useProposalStore } from "../../store/proposalStore";
+import { reviewableForDocument } from "../../store/proposalVisibility";
 import { ProposalCard } from "../chat/ProposalCard";
 
 /** Toolbar button. Runs the rule extractor when pressed. Nothing runs automatically. */
@@ -43,14 +44,10 @@ export function ExtractProposalPanel({ view, aiAvailable }: { view: ExtractView;
   const documentId = useStore(useDocumentStore, (s) => s.document.id);
   const loading = useStore(useDocumentStore, (s) => s.isLoading);
   const empty = useStore(useExtractPanelStore, (s) => s.empty[view]);
+  // Only this document's Proposals: another document's stay in the store, hidden (R4).
   const proposals = useMemo(
-    () =>
-      order
-        .map((id) => byId[id])
-        .filter(
-          (p) => p && p.source === "extractor" && p.targetView === view && (p.status === "pending" || p.status === "stale"),
-        ),
-    [byId, order, view],
+    () => reviewableForDocument(byId, order, documentId, (p) => p.source === "extractor" && p.targetView === view),
+    [byId, order, view, documentId],
   );
   const emptyReason = empty && empty.documentId === documentId ? empty.reason : undefined;
   if (proposals.length === 0 && !emptyReason) return null;

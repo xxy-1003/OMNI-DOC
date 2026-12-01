@@ -40,6 +40,7 @@ import {
   type CitedTexts,
 } from "./extractionValidators";
 import type { AiUpdatePlan } from "../../../src/core/views/sync";
+import { validateSceneScript } from "./sceneScript";
 import { MAX_ORIGIN_REFS } from "../../../shared/document/schema";
 import { stripBlockMarkdown } from "../../../shared/assistant/extractHelpers";
 import { warnKeyTerms, type CitedSource } from "../../../shared/assistant/keyTerms";
@@ -54,6 +55,16 @@ export interface PipelineLogEntry {
   type: string;
   stage: PipelineStage;
   ts: string;
+  /**
+   * Sandbox only, opt-in (OMNI_SANDBOX=1 and OMNI_LOG_VALIDATION_DETAIL=1): the validation message of a
+   * failed attempt. It can quote document text, so it is never logged outside the sandbox.
+   */
+  detail?: string;
+}
+
+/** True only in the sandbox with the explicit opt-in. */
+export function validationDetailEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.OMNI_SANDBOX === "1" && env.OMNI_LOG_VALIDATION_DETAIL === "1";
 }
 
 export type PipelineResult =
@@ -531,6 +542,11 @@ function validateOutput(text: string, request: ChatRequest, plans: readonly AiUp
     };
   }
   const quality = validateDerived({ changeSet, document: request.document, cited });
+  // Scene scripts and cast lists (task 10.6): a scene table needs its Main Event and Next columns, a
+  // character map needs every cast member and the links between them. Cheap, local, no model call.
+  const sceneScript = validateSceneScript({ changeSet, document: request.document, message: request.message });
+  quality.errors.push(...sceneScript.errors);
+  quality.warnings.push(...sceneScript.warnings);
   if (quality.errors.length > 0) {
     return { ok: false, error: `The output does not meet the extraction rules. ${quality.errors.join(" ")}` };
   }
@@ -611,9 +627,9 @@ export async function runAssistant({
   deadlineMs = DEFAULT_DEADLINE_MS,
   log,
 }: RunAssistantInput): Promise<PipelineResult> {
-  const emit = (type: string, stage: PipelineStage) => {
+  const emit = (type: string, stage: PipelineStage, detail?: string) => {
     try {
-      log?.({ type, stage, ts: new Date().toISOString() });
+      log?.({ type, stage, ts: new Date().toISOString(), ...(detail !== undefined && validationDetailEnabled() ? { detail: detail.slice(0, 2000) } : {}) });
     } catch {
       // logging must never break the pipeline
     }
@@ -683,7 +699,7 @@ export async function runAssistant({
           ...(outcome.scopeExpansion ? { scopeExpansion: outcome.scopeExpansion } : {}),
         };
       }
-      emit("validation", "output-validation");
+      emit("validation", "output-validation", outcome.error);
       previousError = outcome.error;
       lastCode = outcome.code;
     }

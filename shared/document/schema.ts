@@ -66,6 +66,19 @@ const OriginObjectSchema = keep(
         })),
       )
       .optional(),
+    // AI-built tables: per row key, the one source block the row was validated against when the
+    // table was made (kiroween R21). `text` is that block's text then; `generatedHash` the row's hash.
+    // Keyed by row key (content.rowKeys), so links follow rows through save, reopen and reorder.
+    rowSources: z
+      .record(
+        z.string(),
+        keep(z.object({
+          blockId: z.string().min(1),
+          text: z.string(),
+          generatedHash: z.string().min(1),
+        })),
+      )
+      .optional(),
     detached: z.boolean().optional(),
   }),
 );
@@ -129,6 +142,9 @@ const makeContentBlockSchema = (originSchema: typeof OriginSchema) => keep(z.obj
   }
   if (block.origin?.rowRefs && block.type !== "table") {
     ctx.addIssue({ code: "custom", path: ["origin", "rowRefs"], message: "rowRefs is only for tables" });
+  }
+  if (block.origin?.rowSources && block.type !== "table") {
+    ctx.addIssue({ code: "custom", path: ["origin", "rowSources"], message: "rowSources is only for tables" });
   }
 });
 

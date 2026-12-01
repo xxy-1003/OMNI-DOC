@@ -12,7 +12,7 @@ import { useDocumentStore } from "./documentStore";
  * UI wiring is done by T6.6 and T6.14.
  */
 export interface AiUpdateDeps {
-  chat: { getState: () => { requestUpdate: (ids: readonly string[]) => Promise<UpdateRequestOutcome> } };
+  chat: { getState: () => { requestUpdate: (ids: readonly string[], opts?: { rowKey?: string }) => Promise<UpdateRequestOutcome> } };
   documentStore: { getState: () => ReturnType<typeof useDocumentStore.getState> };
 }
 
@@ -21,6 +21,15 @@ const defaults = (): AiUpdateDeps => ({ chat: useChatStore, documentStore: useDo
 /** "Update from text" on the given AI-built blocks. */
 export function updateBlocksFromText(blockIds: readonly string[], deps: AiUpdateDeps = defaults()): Promise<UpdateRequestOutcome> {
   return deps.chat.getState().requestUpdate(blockIds);
+}
+
+/**
+ * "Update row" on one row of an AI table with row links, when the change needs the assistant: the
+ * whole table is sent, and only that row is taken from the answer. Every other row, the columns and
+ * the row keys stay as they are (kiroween R21).
+ */
+export function updateTableRowFromText(blockId: string, rowKey: string, deps: AiUpdateDeps = defaults()): Promise<UpdateRequestOutcome> {
+  return deps.chat.getState().requestUpdate([blockId], { rowKey });
 }
 
 /** "Update all unedited" for the AI-built blocks of `view`: only blocks that pass the strict rules are sent. */

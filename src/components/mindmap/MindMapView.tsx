@@ -28,7 +28,7 @@ import { addManually } from "../shared/emptyViewActions";
 import { useNodeEdit } from "../shared/useNodeEdit";
 import { SvgLinkBadge } from "../shared/LinkStatusBadge";
 import { NodeInspector } from "../shared/NodeInspector";
-import { parseInline, renderSvg } from "../../core/format/inline";
+import { parseInline, renderSvg, toPlain } from "../../core/format/inline";
 import { linkStatus } from "../../core/views/linkStatus";
 import {
   computeMindMapLayout,
@@ -38,6 +38,10 @@ import {
   type MindMapPos as NodePos,
 } from "./mindmapModel";
 import { addChildNode, clearMindMapPositions, deleteMindMapNode } from "./mindmapActions";
+import { routeEdges } from "./edgeRouting";
+// Same draft and commit logic as Flowchart edge labels (pending-edit registry, updateRelationship).
+import { useEdgeLabelEdit } from "../flowchart/useEdgeLabelEdit";
+import { isMindMapLabelEditable, labelEditorBox } from "./mindmapEdgeLabels";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -64,6 +68,8 @@ const MIN_CANVAS_W = 1200;
 const MIN_CANVAS_H = 800;
 const CANVAS_PAD = 24;
 const LINE_H = 14;
+// Relationship labels on Mind Map links (kiroween-demo-readiness R3.3: at least 11 px).
+const EDGE_LABEL_PX = 12;
 
 // Relationship types the Mind Map offers and shows as primary (others are kept, dimmed)
 const PRIMARY_TYPES = new Set<Relationship["type"]>(connectTypes("mindmap"));
@@ -141,8 +147,35 @@ export function MindMapView() {
   }, [positions]);
 
   const visibleNodes = useMemo(() => nodes.filter((b) => positions[b.id]), [nodes, positions]);
-  const canvasW = Math.max(MIN_CANVAS_W, ...Object.values(positions).map((p) => p.x + NODE_W + CANVAS_PAD * 2));
-  const canvasH = Math.max(MIN_CANVAS_H, ...Object.values(positions).map((p) => p.y + NODE_H + CANVAS_PAD * 2));
+
+  // Link routing (design "Mind Map sibling-link routing"). A link between two nodes of the same
+  // column is drawn as a bracket on the right of the column, with its label beside its own lane,
+  // so links and labels never run through a name. Only links move; node positions never change.
+  const routing = useMemo(
+    () =>
+      routeEdges(
+        visibleNodes.map((b) => ({ id: b.id, x: positions[b.id].x, y: positions[b.id].y, width: NODE_W, height: NODE_H })),
+        edges.map((rel) => ({
+          id: rel.id,
+          sourceId: rel.sourceBlockId,
+          targetId: rel.targetBlockId,
+          ...(rel.label ? { label: toPlain(rel.label) } : {}),
+        })),
+        { fontPx: EDGE_LABEL_PX }
+      ),
+    [edges, positions, visibleNodes]
+  );
+
+  const canvasW = Math.max(
+    MIN_CANVAS_W,
+    routing.extentX + CANVAS_PAD * 2,
+    ...Object.values(positions).map((p) => p.x + NODE_W + CANVAS_PAD * 2)
+  );
+  const canvasH = Math.max(
+    MIN_CANVAS_H,
+    routing.extentY + CANVAS_PAD * 2,
+    ...Object.values(positions).map((p) => p.y + NODE_H + CANVAS_PAD * 2)
+  );
 
   // ---------------------------------------------------------------------------
   // Local UI state
@@ -161,6 +194,9 @@ export function MindMapView() {
     document.id,
     setLocalError
   );
+  const edgeEdit = useEdgeLabelEdit(document.id, setLocalError);
+  const cancelEdgeEdit = edgeEdit.cancelEdit;
+  const selectedEdge = selectedEdgeId ? edges.find((r) => r.id === selectedEdgeId) : undefined;
 
   // ---------------------------------------------------------------------------
   // Reset connect/edit/selection/collapse state when the document ID changes.
@@ -171,6 +207,7 @@ export function MindMapView() {
       prevDocId.current = document.id;
       setConnectState({ phase: "idle" });
       cancelEdit();
+      cancelEdgeEdit();
       setSelectedEdgeId(null);
       setLocalError(null);
       setConnectLabel("");
@@ -178,7 +215,7 @@ export function MindMapView() {
       setDragPos(null);
       dragRef.current = null;
     }
-  }, [document.id, cancelEdit]);
+  }, [document.id, cancelEdit, cancelEdgeEdit]);
 
   const toggleCollapsed = useCallback((id: string) => {
     setCollapsed((prev) => {
@@ -339,6 +376,7 @@ export function MindMapView() {
       if (clearSelectionOnEscape(e.key)) {
         setConnectState({ phase: "idle" });
         cancelEdit();
+        cancelEdgeEdit();
         setSelectedEdgeId(null);
         return;
       }
@@ -363,7 +401,7 @@ export function MindMapView() {
         }
       }
     },
-    [selectedEdgeId, deleteRelationship, cancelEdit]
+    [selectedEdgeId, deleteRelationship, cancelEdit, cancelEdgeEdit]
   );
 
   useEffect(() => {
@@ -496,6 +534,15 @@ export function MindMapView() {
           Auto-layout
         </button>
 
+        {selectedEdge && isMindMapLabelEditable(selectedEdge) && edgeEdit.editingId !== selectedEdge.id && (
+          <button
+            className="btn btn--sm"
+            title="Edit the label of the selected Related link"
+            onClick={() => edgeEdit.startEdit(selectedEdge.id, selectedEdge.label)}
+          >
+            {selectedEdge.label ? "Edit label" : "Add label"}
+          </button>
+        )}
         {selectedEdgeId && (
           <button
             className="btn btn--sm btn--danger"
@@ -537,7 +584,10 @@ export function MindMapView() {
         </div>
       )}
 
-      {/* SVG Canvas */}
+      {/* SVG Canvas. It sits inside its own scroll area: an <svg> is not a scroll container,
+          so styling the svg itself to scroll let the flex layout shrink it and clip the
+          lower nodes (kiroween-demo-readiness R2). */}
+      <div className="graph-scroll" data-view="mindmap">
       <svg
         className="graph-canvas"
         width={canvasW}
@@ -586,6 +636,12 @@ export function MindMapView() {
             (src.x + NODE_W / 2 + tgt.x + NODE_W / 2) / 2;
           const midY =
             (src.y + NODE_H / 2 + tgt.y + NODE_H / 2) / 2;
+          const route = routing.edges.get(rel.id);
+          const d = route?.path ?? edgePath(src, tgt);
+          const labelPos = route?.label ?? { x: midX, y: midY, anchor: "middle" as const };
+          const isLabelEditable = isMindMapLabelEditable(rel);
+          const isEditingLabel = edgeEdit.editingId === rel.id;
+          const editBox = isEditingLabel ? labelEditorBox(route, { x: midX, y: midY }) : null;
 
           return (
             <g
@@ -593,23 +649,31 @@ export function MindMapView() {
               className={`graph-edge${isPrimary ? "" : " graph-edge--dim"}${
                 isSelected ? " graph-edge--selected" : ""
               }`}
+              data-edge-id={rel.id}
+              data-edge-type={rel.type}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedEdgeId(
                   rel.id === selectedEdgeId ? null : rel.id
                 );
               }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                if (!isLabelEditable) return;
+                setSelectedEdgeId(rel.id);
+                edgeEdit.startEdit(rel.id, rel.label);
+              }}
             >
               {/* Wide invisible hit area */}
               <path
-                d={edgePath(src, tgt)}
+                d={d}
                 stroke="transparent"
                 strokeWidth={12}
                 fill="none"
                 style={{ cursor: "pointer" }}
               />
               <path
-                d={edgePath(src, tgt)}
+                d={d}
                 stroke={
                   isSelected ? "#f59e0b" : isPrimary ? "#6366f1" : "#c7c8f5"
                 }
@@ -621,11 +685,34 @@ export function MindMapView() {
                     : "url(#arrowhead-mm-dim)"
                 }
               />
-              {rel.label && (
+              {editBox && (
+                <foreignObject x={editBox.x} y={editBox.y} width={editBox.width} height={editBox.height}>
+                  <input
+                    // @ts-expect-error – xmlns needed for SVG foreignObject
+                    xmlns="http://www.w3.org/1999/xhtml"
+                    className="graph-node__edit-input graph-edge__edit-input"
+                    aria-label="Link label"
+                    placeholder="Link label…"
+                    autoFocus
+                    value={edgeEdit.draftText}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onChange={(e) => edgeEdit.setEditDraft(e.target.value)}
+                    onBlur={edgeEdit.commitEdit}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") edgeEdit.commitEdit();
+                      if (e.key === "Escape") edgeEdit.cancelEdit();
+                    }}
+                  />
+                </foreignObject>
+              )}
+              {rel.label && !isEditingLabel && (
                 <text
-                  x={midX}
-                  y={midY}
-                  className="graph-edge-label"
+                  x={labelPos.x}
+                  y={labelPos.y}
+                  className={`graph-edge-label graph-edge-label--mindmap${labelPos.anchor === "start" ? " graph-edge-label--side" : ""}`}
+                  data-edge-label={rel.id}
                 >
                   {renderSvg(parseInline(rel.label))}
                 </text>
@@ -779,11 +866,12 @@ export function MindMapView() {
         })}
         </g>
       </svg>
+      </div>
 
       {inspected && <NodeInspector blockId={inspected.id} view="mindmap" />}
 
       <p className="graph-hint-footer">
-        Drag to move · Double-click to edit text nodes · Select a node and "Add child" · "Connect nodes" to draw edges · Delete removes selected edge
+        Drag to move · Double-click to edit text nodes · Select a node and "Add child" · "Connect nodes" to draw edges · Double-click a Related link to label it · Delete removes selected edge
       </p>
       {(hiddenLinks > 0 || hiddenBlocks > 0) && (
         <p className="graph-hint-footer mindmap-hidden-note">

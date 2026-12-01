@@ -11,9 +11,10 @@ import { refChoices, type RefChoiceState, type SourceCandidate } from "../../cor
 import { pushPlan, type PushPlan } from "../../core/views/push";
 import type { SyncContext, UpdateRefusal } from "../../core/views/sync";
 import { useDocumentStore } from "../../store/documentStore";
-import { updateBlocksFromText } from "../../store/aiUpdateActions";
+import { updateBlocksFromText, updateTableRowFromText } from "../../store/aiUpdateActions";
 import { openSource as requestOpenSource, firstSourceOf } from "../../store/navigationStore";
 import { proposeBlockUpdate } from "../../store/updateActions";
+import { isAiRowLinked } from "../../core/views/aiRowLinks";
 import type { PushPlanOk } from "../../core/views/push";
 
 type Doc = Pick<OmniDocument, "title" | "blocks">;
@@ -114,6 +115,7 @@ export const UPDATE_REFUSAL_MESSAGES: Record<UpdateRefusal | "ai-method", string
   "mapping-broken": "The block no longer has the shape it was made with.",
   "invalid-label": "The new text does not fit this kind of block.",
   "no-change": "The block already matches the text.",
+  "needs-ai": "This row needs the assistant to follow the change.",
   "ai-method": "This block is updated by the assistant.",
 };
 
@@ -129,6 +131,18 @@ export type UpdateFromTextResult =
  */
 export async function runUpdateFromText(block: ContentBlock, ctx: SyncContext = {}): Promise<UpdateFromTextResult> {
   const method = block.origin?.method;
+  // One row of an AI table with validated row links (kiroween R21): a local update of that row when
+  // the source change can be carried into it, otherwise the assistant is asked for that row only.
+  if (method === "ai" && ctx.rowKey !== undefined && isAiRowLinked(block)) {
+    const local = proposeBlockUpdate([block.id], ctx);
+    if (local.ok) return { kind: "proposal", proposalId: local.proposal.id, skipped: local.skipped };
+    const why = local.skipped[0]?.reason;
+    if (why !== "needs-ai") return { kind: "refused", message: why ? UPDATE_REFUSAL_MESSAGES[why] : "Nothing to update." };
+    const outcome = await updateTableRowFromText(block.id, ctx.rowKey);
+    if (outcome.sent) return { kind: "requested", skipped: outcome.skipped };
+    const first = outcome.skipped[0]?.reason;
+    return { kind: "refused", message: UPDATE_REFUSAL_MESSAGES[first as UpdateRefusal] ?? "Nothing was sent to the assistant." };
+  }
   if (method === "ai") {
     const outcome = await updateBlocksFromText([block.id]);
     if (outcome.sent) return { kind: "requested", skipped: outcome.skipped };

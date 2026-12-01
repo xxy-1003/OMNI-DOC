@@ -57,7 +57,9 @@ function blockInfo(plan: RuleUpdatePlan, block: ContentBlock): UpdateBlockInfo {
   // A table with an edited row that the plan leaves alone still reads as edited to the apply guard
   // (NR5.3), which then asks for the confirmation. Say so up front, or Apply would be refused with
   // no way to confirm.
-  const needsConfirmation = plan.needsConfirmation || (plan.rows !== undefined && isContentEdited(block));
+  // A row-scoped plan (one row of an AI table with row links) changes only that row, and the apply
+  // guard judges it by row too, so an edit in another row does not ask for the confirmation (R21).
+  const needsConfirmation = plan.needsConfirmation || (plan.rows !== undefined && !plan.rowScoped && isContentEdited(block));
   return { blockId: block.id, blockType: block.type, before, after, needsConfirmation };
 }
 
@@ -187,6 +189,8 @@ export function regenerateUpdate(
 ): ProposeUpdateResult | undefined {
   const old = deps.proposalStore.getState().get(proposalId);
   if (!old || old.source !== "update" || !old.update) return undefined;
+  // Never rebuilt against another open document (kiroween R19.4).
+  if (deps.documentStore.getState().document.id !== old.documentId) return undefined;
   const view = old.update.view as OwnerView | undefined;
   const withView = { ...ctx, ...(view ? { view } : {}), ...(old.update.rowKey !== undefined ? { rowKey: old.update.rowKey } : {}) };
   const result =

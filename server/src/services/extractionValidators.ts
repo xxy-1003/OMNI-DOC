@@ -32,6 +32,7 @@ import { hashValue } from "../../../src/core/document/hash";
 import type { ContentBlock, OmniDocument } from "../../../src/core/document/types";
 import { contentHash } from "../../../src/core/views/linkStatus";
 import { planUpdate, type AiUpdatePlan, type UpdateRefusal } from "../../../src/core/views/sync";
+import { nameKey, sceneHeadingTexts } from "./sceneScript";
 import type { z } from "zod";
 
 type SourceRef = z.infer<typeof SourceRefSchema>;
@@ -133,6 +134,43 @@ function describeSource(s: ModelSource): string {
  * (or the title), may not name a block added by the same response, and its `itemText` or `spanText`
  * must occur exactly in that block. At most MAX_ORIGIN_REFS sources are allowed.
  */
+/**
+ * For a table: drops duplicate sources, and a source that names a heading block (no itemText or
+ * spanText) when another source names a non-heading block of that heading's section. Returns the
+ * dropped headings' text so it still counts as cited text. Other sources are kept, in order.
+ */
+export { nameKey };
+
+export function collapseHeadingSources(sources: readonly ModelSource[], document: Doc): { kept: ModelSource[]; headingTexts: string[] } {
+  const sectionOf = new Map<string, string>();
+  let heading: string | undefined;
+  for (const b of document.blocks) {
+    if (!isSourceBlock(b)) continue;
+    if (b.type === "heading") heading = b.id;
+    else if (heading) sectionOf.set(b.id, heading);
+  }
+  const byId = new Map(document.blocks.map((b) => [b.id, b]));
+  const seen = new Set<string>();
+  const unique = sources.filter((s) => {
+    const key = JSON.stringify(s);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const bodyHeadings = new Set(unique.flatMap((s) => (s.blockId && byId.get(s.blockId)?.type !== "heading" && sectionOf.has(s.blockId) ? [sectionOf.get(s.blockId)!] : [])));
+  const headingTexts: string[] = [];
+  const kept = unique.filter((s) => {
+    const b = s.blockId ? byId.get(s.blockId) : undefined;
+    const whole = s.itemText === undefined && s.spanText === undefined && !s.title;
+    if (b?.type === "heading" && whole && bodyHeadings.has(b.id)) {
+      headingTexts.push(itemsOf(b).join("\n"));
+      return false;
+    }
+    return true;
+  });
+  return { kept, headingTexts };
+}
+
 export function resolveSources(
   operations: readonly ModelOperation[],
   document: Doc,
@@ -162,8 +200,12 @@ export function resolveSources(
       return withOrigin(op, block, { method: "ai-new", refs: [] });
     }
 
-    if (sources.length > MAX_ORIGIN_REFS) {
-      errors.push(`The ${block.type} block ${name} cites ${sources.length} sources; the limit is ${MAX_ORIGIN_REFS}. Cite the few blocks it really comes from.`);
+    // A table that cites a section heading together with a body block of the same section (the
+    // heading and the paragraph of one scene) keeps only the body block as a source; the heading's
+    // text still counts as cited text for the support checks. The limit below is unchanged.
+    const collapsed = block.type === "table" ? collapseHeadingSources(sources, document) : { kept: sources, headingTexts: [] as string[] };
+    if (collapsed.kept.length > MAX_ORIGIN_REFS) {
+      errors.push(`The ${block.type} block ${name} cites ${collapsed.kept.length} sources; the limit is ${MAX_ORIGIN_REFS}. Cite the few blocks it really comes from.`);
       return { ...op, block };
     }
 
@@ -184,7 +226,7 @@ export function resolveSources(
       errors.push(`The ${block.type} block ${name} cites ${describeSource(source)}, but ${why}`);
     };
 
-    for (const source of sources) {
+    for (const source of collapsed.kept) {
       if (source.itemText !== undefined && source.spanText !== undefined) {
         fail(source, "it gives both itemText and spanText. Give only one.");
         continue;
@@ -250,6 +292,9 @@ export function resolveSources(
     }
 
     if (bad) return { ...op, block };
+    for (const text of collapsed.headingTexts) support.push(text);
+    // A scene table: a Next Scene cell may name another scene, so every scene heading counts as cited text.
+    if (block.type === "table") for (const text of sceneHeadingTexts(document)) support.push(text);
     cited.set(block.id, { support, copy });
     return withOrigin(op, block, { method: "ai", refs });
   });
@@ -366,6 +411,23 @@ export function validateDerived(input: {
     );
   }
 
+  // Character links (kiroween R8): a labelled "related" link between two new Mind Map nodes should be
+  // stated by the text. A warning, shown on the proposal, when no paragraph mentions both names.
+  const added = new Map(blocks.map((b) => [b.id, b]));
+  const sourceTexts = document.blocks.filter((b) => isSourceBlock(b)).map((b) => itemsOf(b).join("\n").toLowerCase());
+  for (const op of changeSet.operations) {
+    if (op.op !== "addRelationship" || op.relationship.type !== "related" || !op.relationship.label) continue;
+    const a = added.get(op.relationship.sourceBlockId);
+    const b = added.get(op.relationship.targetBlockId);
+    if (a?.type !== "concept" || b?.type !== "concept" || typeof a.content !== "string" || typeof b.content !== "string") continue;
+    const nameA = nameKey(a.content);
+    const nameB = nameKey(b.content);
+    if (!nameA || !nameB || nameA === nameB) continue;
+    if (!sourceTexts.some((t) => t.includes(nameA) && t.includes(nameB))) {
+      warn(`"${shorten(a.content)}" ${op.relationship.label} "${shorten(b.content)}"`, "No paragraph of the text mentions both. Check this link before you apply it.");
+    }
+  }
+
   // V6 structure
   errors.push(...structureIssues(changeSet, document, blocks));
 
@@ -415,6 +477,7 @@ const REFUSAL_TEXT: Record<UpdateRefusal, string> = {
   "low-confidence": "its source was matched with low confidence.",
   "mapping-broken": "it no longer has the shape that updates assume.",
   "invalid-label": "the text it would get does not fit the limits.",
+  "needs-ai": "the change cannot be carried into the row without the assistant.",
   "no-change": "it already matches its source text.",
 };
 

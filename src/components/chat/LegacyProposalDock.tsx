@@ -4,6 +4,7 @@ import { useStore } from "zustand";
 import { useDocumentStore } from "../../store/documentStore";
 import { applyProposal, discardProposal } from "../../store/proposalActions";
 import { useProposalStore, type Proposal } from "../../store/proposalStore";
+import { reviewableForDocument } from "../../store/proposalVisibility";
 import { ProposalCard } from "./ProposalCard";
 
 /**
@@ -20,12 +21,11 @@ export function LegacyProposalDock() {
   const order = useStore(useProposalStore, (s) => s.order);
   const openDocumentId = useStore(useDocumentStore, (s) => s.document.id);
   const loading = useStore(useDocumentStore, (s) => s.isLoading);
+  // Only this document's Proposals: another document's stay in the store, hidden (R4).
   const proposals = useMemo(
     () =>
-      order
-        .map((id) => byId[id])
-        .filter((p) => p && p.source !== "assistant" && p.source !== "extractor" && p.source !== "update" && (p.status === "pending" || p.status === "stale")),
-    [byId, order],
+      reviewableForDocument(byId, order, openDocumentId, (p) => p.source !== "assistant" && p.source !== "extractor" && p.source !== "update"),
+    [byId, order, openDocumentId],
   );
   if (proposals.length === 0) return null;
 
