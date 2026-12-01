@@ -290,7 +290,7 @@ describe("expand, collapse and view switch", () => {
     const expanded = html(createElement(ChatDock, { mode: "grid" }));
     expect(expanded).not.toMatch(/<section[^>]*hidden/);
     expect(expanded).toContain("kept");
-    expect(expanded).toContain("Collapse chat");
+    expect(expanded.match(/>Collapse chat<\/button>/g)).toHaveLength(1);
   });
 });
 
@@ -314,7 +314,8 @@ describe("static markup roles and accessible names", () => {
 
   it("toggle reports aria-expanded=false when collapsed", () => {
     useChatStore.setState({ expanded: false });
-    expect(html(createElement(InputBar))).toMatch(/aria-expanded="false"/);
+    const markup = html(createElement(ChatDock, { mode: "text" }));
+    expect(markup).toMatch(/<button[^>]*aria-label="Expand chat"[^>]*aria-expanded="false"/);
   });
 
   it("renders reply text inertly as text", () => {

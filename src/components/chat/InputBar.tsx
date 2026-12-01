@@ -19,9 +19,7 @@ export const CHAT_AI_UNAVAILABLE_HINT_ID = "chat-ai-unavailable-hint";
 export function InputBar() {
   const draft = useStore(useChatStore, (s) => s.draft);
   const pending = useStore(useChatStore, (s) => s.pending);
-  const expanded = useStore(useChatStore, (s) => s.expanded);
   const setDraft = useStore(useChatStore, (s) => s.setDraft);
-  const setExpanded = useStore(useChatStore, (s) => s.setExpanded);
   const send = useStore(useChatStore, (s) => s.send);
   const undo = useStore(useChatStore, (s) => s.undo);
 
@@ -67,15 +65,6 @@ export function InputBar() {
       </p>
     )}
     <div className="chat-input-bar">
-      <button
-        type="button"
-        className="btn btn--sm chat-toggle"
-        aria-expanded={expanded}
-        aria-controls={CHAT_PANEL_ID}
-        onClick={() => setExpanded(!expanded)}
-      >
-        {expanded ? "Collapse chat" : "Expand chat"}
-      </button>
       <SelectionChip />
       <textarea
         id={CHAT_INPUT_ID}

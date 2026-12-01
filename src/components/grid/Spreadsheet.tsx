@@ -402,25 +402,29 @@ export function Spreadsheet({ blockId, readOnly: readOnlyProp = false, rowHead }
   return (
     <div className="sheet" data-sheet={blockId} onCopy={onCopy} onCut={onCut} onPaste={onPaste}>
       <div className="graph-toolbar sheet__toolbar" role="toolbar" aria-label="Sheet tools">
-        <button type="button" className="btn" disabled={readOnly} onClick={insertRowAbove}>
-          Insert row above
-        </button>
-        <button type="button" className="btn" disabled={readOnly} onClick={insertRowBelow}>
-          Insert row below
-        </button>
-        <button type="button" className="btn" disabled={readOnly || !rect} onClick={deleteRows}>
-          Delete row(s)
-        </button>
-        <button type="button" className="btn" disabled={readOnly} onClick={insertColumnLeft}>
-          Insert column left
-        </button>
-        <button type="button" className="btn" disabled={readOnly} onClick={insertColumnRight}>
-          Insert column right
-        </button>
-        <button type="button" className="btn" disabled={readOnly || !rect} onClick={deleteColumns}>
-          Delete column(s)
-        </button>
-        <button type="button" className="btn" onClick={exportCsv}>
+        <div className="sheet__tools" role="group" aria-label="Rows">
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly} onClick={insertRowAbove}>
+            Insert row above
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly} onClick={insertRowBelow}>
+            Insert row below
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly || !rect} onClick={deleteRows}>
+            Delete row(s)
+          </button>
+        </div>
+        <div className="sheet__tools" role="group" aria-label="Columns">
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly} onClick={insertColumnLeft}>
+            Insert column left
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly} onClick={insertColumnRight}>
+            Insert column right
+          </button>
+          <button type="button" className="btn btn--ghost btn--sm" disabled={readOnly || !rect} onClick={deleteColumns}>
+            Delete column(s)
+          </button>
+        </div>
+        <button type="button" className="btn btn--ghost btn--sm sheet__export" onClick={exportCsv}>
           Export CSV
         </button>
       </div>

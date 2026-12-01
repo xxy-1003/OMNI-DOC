@@ -77,7 +77,6 @@ export function AppShell({ mode, onModeChange, children, initialShowDocs = false
       {/* Top bar */}
       <header className="app-header">
         <div className="app-header__brand">OMNI</div>
-        <SandboxBadge info={backendInfo} />
 
         {/* Document title */}
         <div className="app-header__title">
@@ -104,7 +103,6 @@ export function AppShell({ mode, onModeChange, children, initialShowDocs = false
           )}
         </div>
 
-        <NewDocumentControl />
         {/* Mode tabs */}
         <nav className="mode-tabs" aria-label="Document view modes">
           {(Object.keys(MODE_LABELS) as AppMode[]).map((m) => (
@@ -119,18 +117,21 @@ export function AppShell({ mode, onModeChange, children, initialShowDocs = false
           ))}
         </nav>
 
-        {/* Document list toggle */}
-        <button
-          className="docs-toggle"
-          onClick={() => setShowDocs((v) => !v)}
-          aria-expanded={showDocs}
-        >
-          Documents
-        </button>
-
-        <HistoryMenu />
-        <SaveStatus />
-        <AccountMenu />
+        <div className="app-header__tools">
+          <NewDocumentControl />
+          <button
+            type="button"
+            className="docs-toggle"
+            onClick={() => setShowDocs((v) => !v)}
+            aria-expanded={showDocs}
+          >
+            Documents
+          </button>
+          <HistoryMenu />
+          <SaveStatus />
+          <SandboxBadge info={backendInfo} />
+          <AccountMenu />
+        </div>
       </header>
       <UnverifiedBanner />
 

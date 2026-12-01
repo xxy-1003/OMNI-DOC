@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
-import { useStore } from "zustand";
 
 import type { OwnerView } from "../../core/document/ownership";
 import type { PushPlanOk } from "../../core/views/push";
 import { useDocumentStore } from "../../store/documentStore";
-import { applyProposal, discardProposal } from "../../store/proposalActions";
-import { useProposalStore } from "../../store/proposalStore";
-import { regenerateUpdate } from "../../store/updateActions";
 import { LinkStatusBadge } from "./LinkStatusBadge";
 import {
   inspectorModel,
@@ -19,7 +15,6 @@ import {
   type ActionResult,
 } from "./nodeInspectorModel";
 import { PushConfirmDialog } from "./PushConfirmDialog";
-import { UpdateConfirmView } from "./UpdateConfirmPanel";
 import "./nodeInspector.css";
 
 /**
@@ -35,10 +30,8 @@ export function NodeInspector({ blockId, view }: { blockId: string; view?: Owner
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [proposalId, setProposalId] = useState<string | null>(null);
   const [pushShown, setPushShown] = useState<PushPlanOk | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
-  const proposal = useStore(useProposalStore, (s) => (proposalId ? s.proposals[proposalId] : undefined));
 
   if (!block || !model) return null;
 
@@ -56,11 +49,9 @@ export function NodeInspector({ blockId, view }: { blockId: string; view?: Owner
     void guarded(async () => {
       setMessage(null);
       const r = await runUpdateFromText(block, view ? { view } : {});
-      if (r.kind === "proposal") {
-        setProposalId(r.proposalId);
-      } else if (r.kind === "requested") {
+      if (r.kind === "requested") {
         setMessage("Asked the assistant for an update. Review its proposal in the chat.");
-      } else {
+      } else if (r.kind === "refused") {
         setMessage(r.message);
       }
     });
@@ -78,7 +69,6 @@ export function NodeInspector({ blockId, view }: { blockId: string; view?: Owner
     });
 
   const live = model.canUpdateFromText;
-  const stale = proposal?.status === "stale";
 
   return (
     <section className="node-inspector" aria-label="Node details" data-block-id={block.id} data-link-status={model.status}>
@@ -169,33 +159,6 @@ export function NodeInspector({ blockId, view }: { blockId: string; view?: Owner
       {pushShown ? (
         <PushConfirmDialog plan={pushShown} busy={busy} error={pushError} onConfirm={onConfirmPush} onCancel={() => setPushShown(null)} />
       ) : null}
-
-      {proposal && proposal.update && (proposal.status === "pending" || proposal.status === "stale") ? (
-        <UpdateConfirmView
-          proposal={proposal}
-          currentDocumentId={document.id}
-          busy={busy}
-          onApply={(confirmed) =>
-            void guarded(async () => {
-              await applyProposal(proposal.id, { confirmed });
-            })
-          }
-          onDiscard={() => {
-            discardProposal(proposal.id);
-            setProposalId(null);
-          }}
-          onRegenerate={
-            stale
-              ? () => {
-                  const r = regenerateUpdate(proposal.id, view ? { view } : {});
-                  if (r?.ok) setProposalId(r.proposal.id);
-                  else setMessage("Nothing to update any more.");
-                }
-              : undefined
-          }
-        />
-      ) : null}
-      {proposal?.status === "applied" ? <p className="node-inspector__message">Updated. You can undo this.</p> : null}
 
       {message ? (
         <p className="node-inspector__message" role="status">

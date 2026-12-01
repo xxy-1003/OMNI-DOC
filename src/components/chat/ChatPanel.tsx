@@ -150,20 +150,31 @@ export function ChatPanel() {
       onKeyDown={onKeyDown}
     >
       <div className="chat-panel__header">
-        <button type="button" className="btn btn--sm" onClick={() => setExpanded(false)}>
-          Collapse chat
-        </button>
-        <button type="button" className="btn btn--sm" onClick={() => void undo()}>
-          Undo last AI change
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          disabled={messages.length === 0 && pending === null}
-          onClick={newConversation}
-        >
-          New conversation
-        </button>
+        <div className="chat-panel__heading">
+          <h2>Assistant</h2>
+          <button
+            type="button"
+            className="btn btn--sm btn--ghost"
+            aria-expanded={expanded}
+            aria-controls={CHAT_PANEL_ID}
+            onClick={() => setExpanded(false)}
+          >
+            Collapse chat
+          </button>
+        </div>
+        <div className="chat-panel__tools">
+          <button
+            type="button"
+            className="btn btn--sm btn--ghost"
+            disabled={messages.length === 0 && pending === null}
+            onClick={newConversation}
+          >
+            New conversation
+          </button>
+          <button type="button" className="btn btn--sm btn--ghost" onClick={() => void undo()}>
+            Undo last AI change
+          </button>
+        </div>
       </div>
       <div className="chat-panel__scroll">
         <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">

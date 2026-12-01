@@ -5,6 +5,7 @@ import { useDocumentStore } from "../../store/documentStore";
 import { applyProposal, discardProposal } from "../../store/proposalActions";
 import { useProposalStore, type Proposal } from "../../store/proposalStore";
 import { regenerateUpdate } from "../../store/updateActions";
+import { hasPendingDraft, hasPendingGridDraft } from "./pendingEdits";
 
 export interface UpdateConfirmViewProps {
   proposal: Proposal;
@@ -101,15 +102,16 @@ export function UpdateConfirmView({ proposal, currentDocumentId, busy = false, o
   );
 }
 
-/** Shows the open update Proposals (pending or stale) of the open document. */
+/** Shows a single review for each open update proposal, regardless of where it was created. */
 export function UpdateConfirmPanel() {
   const byId = useStore(useProposalStore, (s) => s.proposals);
   const order = useStore(useProposalStore, (s) => s.order);
   const documentId = useStore(useDocumentStore, (s) => s.document.id);
   const [busy, setBusy] = useState(false);
+  const [regenerateFailure, setRegenerateFailure] = useState<string | null>(null);
   const proposals = useMemo(
-    () => order.map((id) => byId[id]).filter((p) => p && p.source === "update" && p.update && (p.status === "pending" || p.status === "stale")),
-    [byId, order],
+    () => order.map((id) => byId[id]).filter((p) => p?.documentId === documentId && p.source === "update" && p.update && (p.status === "pending" || p.status === "stale")),
+    [byId, order, documentId],
   );
   if (proposals.length === 0) return null;
   return (
@@ -125,9 +127,18 @@ export function UpdateConfirmPanel() {
             void applyProposal(p.id, { confirmed }).finally(() => setBusy(false));
           }}
           onDiscard={() => discardProposal(p.id)}
-          onRegenerate={p.documentId === documentId ? () => void regenerateUpdate(p.id) : undefined}
+          onRegenerate={() => {
+            const result = regenerateUpdate(p.id, {
+              hasPendingDraft: (id) => hasPendingDraft(documentId, id),
+              gridDraftPending: hasPendingGridDraft(documentId),
+            });
+            setRegenerateFailure(result?.ok ? null : p.id);
+          }}
         />
       ))}
+      {proposals.some((p) => p.id === regenerateFailure) && (
+        <p className="proposal-card__line" role="status">This update could not be regenerated.</p>
+      )}
     </div>
   );
 }

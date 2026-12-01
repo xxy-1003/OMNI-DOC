@@ -100,7 +100,9 @@ export function UpdateAllUneditedButton({ view }: { view: OwnerView }) {
 
   return (
     <div className="update-all-wrap">
-      <UpdateAllUneditedView summary={summary} busy={busy} message={message} onUpdateRule={onUpdateRule} onUpdateAi={onUpdateAi} />
+      {(summary.ruleBlockIds.length > 0 || summary.aiBlockIds.length > 0 || summary.skipped.length > 0 || busy || message) && (
+        <UpdateAllUneditedView summary={summary} busy={busy} message={message} onUpdateRule={onUpdateRule} onUpdateAi={onUpdateAi} />
+      )}
       <UpdateConfirmPanel />
     </div>
   );

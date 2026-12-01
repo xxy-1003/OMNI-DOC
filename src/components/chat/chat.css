@@ -18,14 +18,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 18px;
-  border: 1px solid var(--color-accent);
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: #fff;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+.chat-launcher:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
 }
 
 .chat-launcher[hidden] {
@@ -124,11 +130,31 @@
 
 .chat-panel__header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-2);
+  background: var(--color-surface);
+}
+
+.chat-panel__heading,
+.chat-panel__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-panel__heading {
+  justify-content: space-between;
+}
+
+.chat-panel__heading h2 {
+  margin: 0;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
 }
 
 .chat-panel__scroll {
@@ -160,9 +186,9 @@
 
 .chat-message--user {
   align-self: flex-end;
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: #fff;
+  background: var(--color-accent-soft);
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
 .chat-message--assistant {
