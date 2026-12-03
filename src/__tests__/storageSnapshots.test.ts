@@ -598,19 +598,44 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
   let maxSnapshots = 0;
   let runIndex = 0;
 
+  /**
+   * The retention limit the storage must enforce. It is written out here and not read from
+   * DEFAULT_RETENTION, so the model does not depend on the value it checks. The test "defaults to 50"
+   * above pins DEFAULT_RETENTION itself.
+   */
+  const RETENTION = 50;
+
+  /** Adds the last steps of a sequence to a failure, so a shrunk counterexample can be read without a debugger. */
+  function withStepLog(error: unknown, log: string[]): unknown {
+    if (error instanceof Error) {
+      error.message += `\n\nLast steps of this sequence (the last line is the failing step):\n${log.slice(-10).join("\n")}`;
+    }
+    return error;
+  }
+
   async function runSequence(steps: Step[]): Promise<void> {
     const base = path.join(root, `run-${runIndex++}`);
     documentsDir = path.join(base, "documents");
     historyDir = path.join(base, "history");
     mkdirSync(documentsDir, { recursive: true });
+    const log: string[] = [];
     try {
       const clean = make();
       let exists = true;
       seedRaw(ID_A, makeDoc(ID_A, "seed", 2));
-      let dirty = false; // a failed prune may leave more than 50 until the next prune
       const liveBytes = () => readFileSync(livePath(ID_A));
 
-      for (const step of steps) {
+      // The model of the history: the sha256 every snapshot that must exist has to have, by file name.
+      // A hash is recorded when a snapshot is created, from the live bytes read BEFORE the step, never
+      // from the snapshot on disk, and it is dropped only when the model says that snapshot is pruned.
+      const expectedHash = new Map<string, string>();
+      /** The files on disk are exactly the files the model holds, and each still has its recorded hash. */
+      const expectRetainedBytes = (files: string[]) => {
+        expect([...expectedHash.keys()].sort()).toEqual(files);
+        for (const file of files) expect(sha(readSnapshot(ID_A, file))).toBe(expectedHash.get(file));
+      };
+
+      for (const [index, step] of steps.entries()) {
         const before = exists ? liveBytes() : null;
         const filesBefore = snapshotFiles(ID_A);
         const injected = step.fault !== "none";
@@ -618,12 +643,16 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
         const fault: Fault = step.kind === "restore" && step.fault === "readback" ? "write" : step.fault;
         const storage = injected ? make({ fs: faultFs(fault) }) : clean;
 
-        let restoreTarget: { id: string; bytes: Buffer } | null = null;
+        let restoreTarget: { id: string; bytes: Buffer; hash: string | undefined } | null = null;
         if (step.kind === "restore") {
           const versions = await clean.listHistory(ID_A);
           if (versions.length === 0) continue;
           const v = versions[step.pick % versions.length];
-          restoreTarget = { id: v.versionId, bytes: readSnapshot(ID_A, `${v.versionId}.json`) };
+          restoreTarget = {
+            id: v.versionId,
+            bytes: readSnapshot(ID_A, `${v.versionId}.json`),
+            hash: expectedHash.get(`${v.versionId}.json`), // what the model says this snapshot holds
+          };
         }
 
         const run = async () => {
@@ -635,6 +664,8 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
         };
         if (step.kind === "remove" && !exists) continue;
 
+        const entry = log.push(`#${index} ${step.kind}/${step.fault}: document ${exists ? "exists" : "deleted"}, ${filesBefore.length} snapshots before`) - 1;
+
         const snapshotFault = injected && step.fault !== "prune" && before !== null;
         if (snapshotFault) {
           // (c) fail closed: SNAPSHOT_FAILED, document and history untouched, nothing partial.
@@ -643,8 +674,10 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
           expect((error as StorageError).code).toBe("SNAPSHOT_FAILED");
           expect(liveBytes().equals(before!)).toBe(true);
           expect(snapshotFiles(ID_A)).toEqual(filesBefore);
+          expectRetainedBytes(filesBefore); // nothing added, removed or changed, an excess included
           expect(readdirSync(documentsDir).sort()).toEqual([`${ID_A}.json`]);
-          if (!dirty) expect(snapshotFiles(ID_A).length).toBeLessThanOrEqual(50);
+          if (filesBefore.length <= RETENTION) expect(snapshotFiles(ID_A).length).toBeLessThanOrEqual(RETENTION);
+          log[entry] += ` -> failed closed, ${filesBefore.length} snapshots`;
           continue;
         }
 
@@ -654,30 +687,64 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
         if (step.kind === "remove") exists = false;
         else exists = true;
 
+        // The history this step must leave, from the history before it and the storage rules. The one
+        // new file name is read from `after` (its count and its place are asserted below); every other
+        // name comes from `filesBefore`.
+        //  - A snapshot of the replaced or deleted file is added only when a live file existed.
+        //    create() (a save of a deleted document) and a restore of a deleted document add none.
+        //  - The new snapshot is the newest one.
+        //  - update, delete and restore call prune(). create() does not: that describes the current
+        //    implementation, it is not something the storage contract promises.
+        //  - prune() keeps the newest RETENTION snapshots. An injected prune fault makes every
+        //    unlink in the history fail, so nothing is removed, but only when there is an excess:
+        //    with no excess prune() never unlinks anything.
+        const added = after.filter((f) => !filesBefore.includes(f));
+        expect(added).toHaveLength(before !== null ? 1 : 0);
+        const unpruned = [...filesBefore, ...added];
+        expect([...unpruned].sort()).toEqual(unpruned); // the added snapshot sorts last: it is the newest
+        const pruneRuns = step.kind !== "save" || before !== null;
+        const pruneBlocked = injected && step.fault === "prune";
+        const excess = unpruned.length > RETENTION;
+        const expected = pruneRuns && !(pruneBlocked && excess) ? unpruned.slice(-RETENTION) : unpruned;
+        // Exactly these files remain: the newest snapshots, never an arbitrary subset.
+        expect(after).toEqual(expected);
+        // Bytes: the new snapshot must hold the file that was replaced or deleted, and every snapshot
+        // that survives must still hold what it held. Pruned snapshots leave the model.
+        if (before !== null) expectedHash.set(added[0], sha(before));
+        for (const name of [...expectedHash.keys()]) if (!expected.includes(name)) expectedHash.delete(name);
+        expectRetainedBytes(after);
+
         if (before !== null) {
           // (a) the newest snapshot is the exact file that was just replaced or deleted.
           expect(after.length).toBeGreaterThan(0);
           const newest = readSnapshot(ID_A, after.at(-1)!);
           expect(newest.equals(before)).toBe(true);
           expect(sha(newest)).toBe(sha(before));
-          if (!(injected && step.fault === "prune") && filesBefore.length < 50) expect(after.length).toBe(filesBefore.length + 1);
-        } else if (!(injected && step.fault === "prune")) {
-          expect(after).toEqual(filesBefore); // nothing was replaced: no snapshot
+          if (!(injected && step.fault === "prune") && filesBefore.length < RETENTION) expect(after.length).toBe(filesBefore.length + 1);
+        } else {
+          // Nothing was replaced: no snapshot is added. Pruning may still remove old ones (restore of a
+          // deleted document), so the history is a trimmed copy of what it was, never a new file.
+          expect(added).toEqual([]);
+          expect(after.every((f) => filesBefore.includes(f))).toBe(true);
         }
         if (step.kind === "remove") expect(existsSync(livePath(ID_A))).toBe(false);
-        // (e) restore is byte-exact to the chosen snapshot.
+        // (e) restore is byte-exact to the chosen snapshot, as the model recorded it and as read from disk.
         if (restoreTarget) {
+          expect(restoreTarget.hash).toBeDefined();
+          expect(sha(liveBytes())).toBe(restoreTarget.hash);
           expect(liveBytes().equals(restoreTarget.bytes)).toBe(true);
           expect(sha(liveBytes())).toBe(sha(restoreTarget.bytes));
         }
-        // (b) never more than 50 snapshots (a failed prune is allowed to leave extras until the next prune).
-        if (injected && step.fault === "prune") dirty = true;
-        else dirty = false;
-        if (!dirty) expect(after.length).toBeLessThanOrEqual(50);
-        // A failed prune may leave extras until the next prune (allowed above), so only count settled states.
-        if (!dirty) maxSnapshots = Math.max(maxSnapshots, after.length);
+        // (b) never more than RETENTION snapshots once a prune ran and was not blocked. More may remain only
+        // after a blocked prune, or after create(), which does not prune.
+        if (pruneRuns && !pruneBlocked) expect(after.length).toBeLessThanOrEqual(RETENTION);
+        // A blocked prune may leave extras (allowed above), so only count settled states.
+        if (after.length <= RETENTION) maxSnapshots = Math.max(maxSnapshots, after.length);
         expect(readdirSync(documentsDir).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+        log[entry] += ` -> ${after.length} snapshots`;
       }
+    } catch (error) {
+      throw withStepLog(error, log);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
@@ -691,7 +758,7 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
       }),
       { numRuns: 6 },
     );
-    expect(maxSnapshots).toBe(50); // the sequences are long enough to reach the limit
+    expect(maxSnapshots).toBe(RETENTION); // the sequences are long enough to reach the limit
   }, 120_000);
 
   it("P20: an injected snapshot failure on a lone save, restore and delete fails closed (examples)", async () => {
@@ -703,5 +770,182 @@ describe("P20 snapshot-before-overwrite (T1.9)", () => {
       { kind: "save", fault: "prune", pick: 0, n: 10 },
     ];
     await runSequence(steps);
+  });
+
+  // -------------------------------------------------------------------------------------------
+  // The history after a failed prune, deterministically.
+  //
+  // A failed prune leaves more than RETENTION snapshots and never fails the operation. The next
+  // update, delete or restore that prunes successfully keeps the NEWEST RETENTION. A restore of a
+  // deleted document makes no snapshot but still prunes. These tests call the storage directly, so
+  // they do not depend on the model inside runSequence.
+  // -------------------------------------------------------------------------------------------
+
+  describe("a failed prune leaves extras until the next operation that prunes", () => {
+    /** `count` successful updates of the seeded document: `count` snapshots. Returns versions 0..count (the live bytes after each). */
+    async function fillTo(count: number, storage: DocumentStorage): Promise<Buffer[]> {
+      const versions: Buffer[] = [seedRaw(ID_A, makeDoc(ID_A, "v0"))];
+      for (let i = 1; i <= count; i++) {
+        await storage.update(ID_A, edit(`v${i}`));
+        versions.push(readFileSync(livePath(ID_A)));
+      }
+      return versions;
+    }
+    const stuck = () => make({ fs: faultFs("prune") }); // every unlink in the history fails
+    /** `files` must be the snapshots of versions[from], versions[from + 1], ... in that order, byte for byte. */
+    const expectSnapshotsOf = (files: string[], versions: Buffer[], from: number) =>
+      files.forEach((file, i) => expect(readSnapshot(ID_A, file).equals(versions[from + i])).toBe(true));
+
+    it("a failed prune leaves 51 snapshots and the operation still succeeds; create() does not remove them", async () => {
+      const clean = make();
+      await fillTo(RETENTION, clean);
+      const full = snapshotFiles(ID_A);
+      expect(full).toHaveLength(RETENTION);
+
+      await stuck().remove(ID_A); // snapshot made (51), prune blocked
+      expect(existsSync(livePath(ID_A))).toBe(false);
+      const dirtyFiles = snapshotFiles(ID_A);
+      expect(dirtyFiles).toEqual([...full, expect.any(String)]);
+      expect(dirtyFiles).toHaveLength(RETENTION + 1);
+
+      // CHARACTERISATION of the current implementation, not a storage requirement: create() does not
+      // call prune(), so it leaves the excess alone. The contract only says the newest RETENTION are kept.
+      // If create() is ever changed to prune, this assertion is expected to change with it.
+      await clean.create(ID_A, makeDoc(ID_A, "reborn", 1));
+      expect(snapshotFiles(ID_A)).toEqual(dirtyFiles);
+    });
+
+    it("restoring a deleted document adds no snapshot, and its prune keeps the newest 50", async () => {
+      const clean = make();
+      await fillTo(RETENTION, clean);
+      await stuck().remove(ID_A);
+      const dirtyFiles = snapshotFiles(ID_A);
+      expect(dirtyFiles).toHaveLength(RETENTION + 1);
+
+      const chosen = (await clean.listHistory(ID_A))[5]; // newest first: a snapshot that survives pruning
+      const chosenBytes = readSnapshot(ID_A, `${chosen.versionId}.json`);
+      await clean.restore(ID_A, chosen.versionId);
+
+      expect(snapshotFiles(ID_A)).toEqual(dirtyFiles.slice(1)); // no new file; only the oldest was removed
+      expect(readFileSync(livePath(ID_A)).equals(chosenBytes)).toBe(true);
+    });
+
+    it("an update clears the extras and keeps the newest 50, byte for byte", async () => {
+      const clean = make();
+      const versions = await fillTo(RETENTION, clean); // snapshots of v0..v49
+      await stuck().update(ID_A, edit("stuck-1")); // 51
+      versions.push(readFileSync(livePath(ID_A)));
+      await stuck().update(ID_A, edit("stuck-2")); // 52
+      versions.push(readFileSync(livePath(ID_A)));
+      expect(snapshotFiles(ID_A)).toHaveLength(RETENTION + 2);
+
+      await clean.update(ID_A, edit("clean")); // 53 before pruning
+      const kept = snapshotFiles(ID_A);
+      expect(kept).toHaveLength(RETENTION);
+      // 53 snapshots were taken (of versions 0..52). The newest 50 are the snapshots of versions 3..52.
+      expectSnapshotsOf(kept, versions, 3);
+    });
+
+    it("a delete clears the extras and keeps the newest 50", async () => {
+      const clean = make();
+      const versions = await fillTo(RETENTION, clean);
+      await stuck().update(ID_A, edit("stuck")); // 51
+      versions.push(readFileSync(livePath(ID_A)));
+      expect(snapshotFiles(ID_A)).toHaveLength(RETENTION + 1);
+
+      await clean.remove(ID_A); // snapshot of the live file (version 51), then prune
+      const kept = snapshotFiles(ID_A);
+      expect(kept).toHaveLength(RETENTION);
+      expect(existsSync(livePath(ID_A))).toBe(false);
+      // Snapshots of versions 0..51 exist (52). The newest 50 are versions 2..51.
+      expectSnapshotsOf(kept, versions, 2);
+    });
+
+    it("restoring a deleted document with a short history makes no snapshot and removes none", async () => {
+      const clean = make();
+      await fillTo(3, clean);
+      await clean.remove(ID_A);
+      const before = snapshotFiles(ID_A);
+      expect(before).toHaveLength(4);
+      await clean.restore(ID_A, (await clean.listHistory(ID_A))[2].versionId);
+      expect(snapshotFiles(ID_A)).toEqual(before);
+    });
+
+    it("a snapshot failure while the history is over the limit changes nothing; the next success keeps the newest 50", async () => {
+      const clean = make();
+      const versions = await fillTo(RETENTION, clean); // snapshots of v0..v49
+      await stuck().update(ID_A, edit("stuck")); // snapshot of v50, prune blocked: 51
+      versions.push(readFileSync(livePath(ID_A))); // version 51 is live
+      const dirtyFiles = snapshotFiles(ID_A);
+      expect(dirtyFiles).toHaveLength(RETENTION + 1);
+      expectSnapshotsOf(dirtyFiles, versions, 0);
+
+      // The safety snapshot cannot be written, so the update fails closed.
+      const error = await make({ fs: faultFs("open") }).update(ID_A, edit("refused")).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(StorageError);
+      expect((error as StorageError).code).toBe("SNAPSHOT_FAILED");
+      expect(readFileSync(livePath(ID_A)).equals(versions[51])).toBe(true);
+      expect(readdirSync(documentsDir).sort()).toEqual([`${ID_A}.json`]);
+      // The excess is still there and still reported: the same 51 files, unchanged, nothing pruned or added.
+      expect(snapshotFiles(ID_A)).toEqual(dirtyFiles);
+      expectSnapshotsOf(snapshotFiles(ID_A), versions, 0);
+      expect(await clean.listHistory(ID_A)).toHaveLength(RETENTION + 1);
+
+      await clean.update(ID_A, edit("clean")); // snapshot of v51: 52, then prune
+      const kept = snapshotFiles(ID_A);
+      expect(kept).toHaveLength(RETENTION);
+      expectSnapshotsOf(kept, versions, 2); // the newest 50 of versions 0..51
+    });
+
+    it("a restore over a live document while the history is over the limit keeps a safety snapshot and the newest 50", async () => {
+      const clean = make();
+      const versions = await fillTo(RETENTION, clean); // snapshots of v0..v49
+      await stuck().update(ID_A, edit("stuck")); // snapshot of v50, prune blocked: 51
+      versions.push(readFileSync(livePath(ID_A))); // version 51 is live
+      const dirtyFiles = snapshotFiles(ID_A);
+      expect(dirtyFiles).toHaveLength(RETENTION + 1);
+
+      // Newest first, so position 10 is the 11th newest of 51: the snapshot of version 40.
+      const chosen = (await clean.listHistory(ID_A))[10];
+      await clean.restore(ID_A, chosen.versionId);
+
+      expect(readFileSync(livePath(ID_A)).equals(versions[40])).toBe(true); // the restored bytes
+      const kept = snapshotFiles(ID_A);
+      expect(kept).toHaveLength(RETENTION);
+      // The safety snapshot: exactly one new file, the newest, holding the document that was replaced.
+      const added = kept.filter((f) => !dirtyFiles.includes(f));
+      expect(added).toHaveLength(1);
+      expect(added[0]).toBe(kept.at(-1));
+      expect(readSnapshot(ID_A, added[0]).equals(versions[51])).toBe(true);
+      // 52 snapshots (versions 0..51) were taken. The newest 50 are versions 2..51.
+      expectSnapshotsOf(kept, versions, 2);
+    });
+
+    // The same situations through the sequence runner of the property test. These are the sequences that
+    // exposed the original bookkeeping error, plus the other ways out of an over-limit history. runSequence
+    // asserts the exact history and the bytes of every snapshot after each step, and names the failing
+    // step in its error message.
+    const mk = (kind: Kind, fault: Fault = "none", n = 0, pick = 0): Step => ({ kind, fault, pick, n });
+    const saves = (count: number): Step[] => Array.from({ length: count }, (_, n) => mk("save", "none", n));
+    it.each<[string, Step[]]>([
+      ["a failed prune on delete, then restore of the deleted document", [...saves(RETENTION), mk("remove", "prune"), mk("restore")]],
+      ["a failed prune on delete, then create, then update", [...saves(RETENTION), mk("remove", "prune"), mk("save", "none", 1), mk("save", "none", 2)]],
+      ["a failed prune on update, then update", [...saves(RETENTION), mk("save", "prune", 1), mk("save", "none", 2)]],
+      ["a failed prune on update, then delete", [...saves(RETENTION), mk("save", "prune", 1), mk("remove")]],
+      [
+        "three failed prunes, then one successful update",
+        [...saves(RETENTION), mk("save", "prune", 1), mk("save", "prune", 2), mk("save", "prune", 3), mk("save", "none", 4)],
+      ],
+      ["a failed prune, then a fail-closed update, then update", [...saves(RETENTION), mk("save", "prune", 1), mk("save", "open", 2), mk("save", "none", 3)]],
+      ["a failed prune, then restore over a live document", [...saves(RETENTION), mk("save", "prune", 1), mk("restore")]],
+      [
+        "a failed prune, a second blocked prune on restore, then update",
+        [...saves(RETENTION), mk("save", "prune", 1), mk("restore", "prune"), mk("save", "none", 2)],
+      ],
+      ["a failed prune, then restore of the oldest snapshot, which the same prune removes", [...saves(RETENTION), mk("save", "prune", 1), mk("restore", "none", 0, RETENTION)]],
+      ["prune faults with nothing to prune", [...saves(3), mk("save", "prune", 1), mk("remove", "prune"), mk("restore", "prune")]],
+    ])("model: %s", async (_name, steps) => {
+      await runSequence(steps);
+    });
   });
 });
