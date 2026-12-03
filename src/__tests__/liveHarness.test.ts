@@ -68,7 +68,17 @@ describe("D5: provider output cap and thinking level", () => {
   it("sends neither field by default", async () => {
     const { provider, calls } = run({});
     await provider.generateJson({ prompt: "p", signal: new AbortController().signal });
-    expect(Object.keys(calls[0].config).sort()).toEqual(["abortSignal", "responseMimeType"]);
+    // httpOptions carries the per-call retry guard (on by default); no output cap and no thinking level.
+    expect(Object.keys(calls[0].config).sort()).toEqual(["abortSignal", "automaticContinuation", "httpOptions", "responseMimeType"]);
+    expect(Object.keys(calls[0].config.httpOptions!)).toEqual(["fetch"]);
+    expect(calls[0].config.automaticContinuation).toBe(false);
+  });
+
+  it("with retries off (the live harnesses), sends only the base fields and no continuation", async () => {
+    const { provider, calls } = run({ retries: false });
+    await provider.generateJson({ prompt: "p", signal: new AbortController().signal });
+    expect(Object.keys(calls[0].config).sort()).toEqual(["abortSignal", "automaticContinuation", "responseMimeType"]);
+    expect(calls[0].config.automaticContinuation).toBe(false);
   });
 
   it("sends both when given, with the level upper-cased", async () => {

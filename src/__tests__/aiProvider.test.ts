@@ -85,7 +85,24 @@ describe("createGeminiProvider", () => {
     expect(calls[0].model).toBe("test-model");
     expect(calls[0].contents).toBe("p");
     expect(calls[0].config.responseMimeType).toBe("application/json");
-    expect(calls[0].config.abortSignal).toBe(s);
+    // The SDK gets the retry guard's signal: it fires when the caller's signal fires.
+    const sdkSignal = calls[0].config.abortSignal!;
+    expect(sdkSignal).toBeInstanceOf(AbortSignal);
+    expect(sdkSignal.aborted).toBe(false);
+    const controller = new AbortController();
+    const { provider: second, calls: secondCalls } = providerFor(async () => ({ text: "{}" }));
+    await second.generateJson({ prompt: "p", signal: controller.signal });
+    controller.abort();
+    expect(secondCalls[0].config.abortSignal!.aborted).toBe(true);
+  });
+
+  it("with retries off, passes the caller's own signal and installs no retry guard", async () => {
+    const fake = fakeClient(async () => ({ text: "{}" }));
+    const provider = createGeminiProvider({ getApiKey: () => "key", getModel: () => "m", createClient: () => fake.client, retries: false });
+    const s = signal();
+    await provider.generateJson({ prompt: "p", signal: s });
+    expect(fake.calls[0].config.abortSignal).toBe(s);
+    expect(fake.calls[0].config).not.toHaveProperty("httpOptions");
   });
 
   it("returns invalid JSON text unchanged and the pipeline rejects it", async () => {

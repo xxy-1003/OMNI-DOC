@@ -16,7 +16,7 @@
 import path from "node:path";
 import type { Request } from "express";
 import { getDataConfig, resolveGatewayConfig, type DataConfig, type GatewayConfig } from "../config";
-import { createGeminiProvider, getChatModel, parseMaxOutputTokens, parseThinkingLevel, sdkClientFactoryFor, type AIProvider } from "../services/aiProvider";
+import { createGeminiProvider, getChatModel, isSdkRetryOff, parseMaxOutputTokens, parseThinkingLevel, sdkClientFactoryFor, type AIProvider } from "../services/aiProvider";
 import { resolveHostedLimits } from "../abuse/limits";
 import { bucketOf } from "../auth/ipBackstop";
 import type { OwnerIdentity } from "../identity/ownerIdentity";
@@ -57,6 +57,8 @@ export function defaultProvider(env: NodeJS.ProcessEnv = process.env): AIProvide
   const createClient = sdkClientFactoryFor(env);
   return createGeminiProvider({
     ...(createClient ? { createClient } : {}),
+    // GEMINI_SDK_RETRY=off: every call is sent once (no SDK retry, no transport retry, no Retry-After wait).
+    retries: !isSdkRetryOff(env.GEMINI_SDK_RETRY),
     getApiKey: () => env.GEMINI_API_KEY,
     getModel: getChatModel,
     getMaxOutputTokens: () => parseMaxOutputTokens(env.GEMINI_MAX_OUTPUT_TOKENS),

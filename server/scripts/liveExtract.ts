@@ -499,6 +499,8 @@ async function liveRun(key: string, model: string, dirs: { runId: string; runDir
     getModel: () => model,
     getMaxOutputTokens: () => MAX_OUTPUT_TOKENS,
     getThinkingLevel: () => "minimal",
+    // Every call counted below is exactly one request: no provider-level retries either.
+    retries: false,
     createClient: async (apiKey): Promise<GeminiLike> => {
       const inner = await createGeminiSdkClient(apiKey, { noRetry: true });
       return {

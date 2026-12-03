@@ -1,16 +1,18 @@
 /**
  * One shared mapping from gateway failures to HTTP responses (design §16.12).
- * Used by chat, generate and edit. Only the four coarse kinds exist here, with
+ * Used by chat, generate and edit. Only the five coarse kinds exist here, with
  * fixed messages: no numbers, limits, quota or model names ever appear.
  */
 import type { Response } from "express";
 import { FRIENDLY_MESSAGES, GatewayError, type GatewayFailureKind } from "./aiGateway";
 
+/** `misconfigured` means the service rejected our credentials (a setup problem, not an outage). */
 export const GATEWAY_STATUS: Record<GatewayFailureKind, 503 | 429 | 413> = {
   "unavailable-soon": 503,
   "unavailable-later": 503,
   "too-large": 413,
   busy: 429,
+  misconfigured: 503,
 };
 
 export const GATEWAY_CODES: Record<GatewayFailureKind, string> = {
@@ -18,6 +20,7 @@ export const GATEWAY_CODES: Record<GatewayFailureKind, string> = {
   "unavailable-later": "ai-unavailable-later",
   "too-large": "ai-too-large",
   busy: "ai-busy",
+  misconfigured: "ai-misconfigured",
 };
 
 export interface FriendlyFailure {

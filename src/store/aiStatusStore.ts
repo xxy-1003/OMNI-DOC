@@ -27,6 +27,7 @@ export const FRIENDLY_DEFAULTS = {
     "AI is resting for now and will be back later. You can keep writing, and Extract still works.",
   "ai-too-large": "This document is a bit long for AI to read in one go. Extract still works on any size.",
   "ai-busy": "AI is busy right now. Please try again in a moment.",
+  "ai-misconfigured": "AI isn't set up correctly right now. Please let the site owner know. Writing, editing and Extract still work.",
 } as const;
 
 export type AiFailureCode = keyof typeof FRIENDLY_DEFAULTS;
@@ -95,7 +96,8 @@ export function createAiStatusStore(deps: AiStatusDeps): StoreApi<AiStatusState>
     noteFailure: (code) => {
       if (code === "ai-unavailable-soon") {
         set({ status: "unavailable", tryAgain: "soon", lastCheckedAt: deps.now() });
-      } else if (code === "ai-unavailable-later") {
+      } else if (code === "ai-unavailable-later" || code === "ai-misconfigured") {
+        // Rejected credentials will not fix themselves in a few minutes: AI stays off until the next check.
         set({ status: "unavailable", tryAgain: "later", lastCheckedAt: deps.now() });
       }
       // too-large and busy concern one request, not whether AI is available.

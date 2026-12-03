@@ -28,7 +28,8 @@ import { allowedTargetViews, validateSourceProtection } from "../../../shared/as
 import { evaluateScope } from "../../../shared/assistant/scope";
 import type { OmniDocument } from "../../../src/core/document/types";
 import { applyChangeSet } from "../../../src/core/document/changeSet";
-import { mapGatewayError } from "../gateway/friendlyErrors";
+import { FRIENDLY_MESSAGES } from "../gateway/aiGateway";
+import { GATEWAY_CODES, GATEWAY_STATUS, mapGatewayError } from "../gateway/friendlyErrors";
 import { ProviderError, type AIProvider } from "./aiProvider";
 import { buildChatPrompt } from "./assistantPrompt";
 import {
@@ -615,6 +616,14 @@ function providerFailure(error: unknown): PipelineResult & { ok: false } {
       return { ok: false, status: 504, message: MESSAGES.timeout };
     case "not-configured":
       return { ok: false, status: 503, message: MESSAGES.notConfigured };
+    case "auth":
+      // Same fixed answer the gateway gives. A provider used without the gateway reaches this branch.
+      return {
+        ok: false,
+        status: GATEWAY_STATUS.misconfigured,
+        message: FRIENDLY_MESSAGES.misconfigured,
+        code: GATEWAY_CODES.misconfigured,
+      };
     default:
       return { ok: false, status: 502, message: MESSAGES.failed };
   }
@@ -650,6 +659,8 @@ export async function runAssistant({
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deadlineMs);
   const { signal } = controller;
+  // The same deadline as a time, so transport and HTTP retries never start an attempt that cannot finish.
+  const deadline = Date.now() + deadlineMs;
 
   try {
     let previousError: string | undefined;
@@ -666,7 +677,7 @@ export async function runAssistant({
       let text: string;
       try {
         const active = attempt === 2 && retryProvider ? retryProvider : provider;
-        text = await active.generateJson({ prompt, signal });
+        text = await active.generateJson({ prompt, signal, deadline });
       } catch (error) {
         const failure = providerFailure(error);
         // A deadline abort may surface as any provider error kind.

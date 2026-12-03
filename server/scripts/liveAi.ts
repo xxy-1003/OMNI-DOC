@@ -143,6 +143,8 @@ async function runPreflight(key: string, model: string, ledgerDir: string): Prom
     getModel: () => model,
     getMaxOutputTokens: () => PREFLIGHT_MAX_OUTPUT_TOKENS,
     getThinkingLevel: () => PREFLIGHT_THINKING,
+    // Every call counted below is exactly one request: no provider-level retries either.
+    retries: false,
     createClient: async (apiKey): Promise<GeminiLike> => {
       // The SDK itself never retries.
       const inner = await createGeminiSdkClient(apiKey, { noRetry: true });

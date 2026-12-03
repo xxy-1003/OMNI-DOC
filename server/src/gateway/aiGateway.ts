@@ -11,12 +11,13 @@ import {
   generateWithUsage,
   ProviderError,
   type AIProvider,
+  type GenerateInput,
   type ProviderResult,
 } from "../services/aiProvider";
 import { defaultLimits, type GatewayLimits } from "./gatewayLimits";
 import { DailyLedger } from "./ledger";
 
-export type GatewayFailureKind = "unavailable-soon" | "unavailable-later" | "too-large" | "busy";
+export type GatewayFailureKind = "unavailable-soon" | "unavailable-later" | "too-large" | "busy" | "misconfigured";
 export type PressureStep = "normal" | "conserving" | "paused";
 
 export const FRIENDLY_MESSAGES: Record<GatewayFailureKind, string> = {
@@ -25,6 +26,8 @@ export const FRIENDLY_MESSAGES: Record<GatewayFailureKind, string> = {
   "unavailable-later": "AI is resting for now and will be back later. You can keep writing, and Extract still works.",
   "too-large": "This document is a bit long for AI to read in one go. Extract still works on any size.",
   busy: "AI is busy with your previous request. Please wait for it to finish.",
+  // The service rejected our credentials. Says only that setup needs attention: no key, header or provider detail.
+  misconfigured: "AI isn't set up correctly right now. Please let the site owner know. Writing, editing and Extract still work.",
 };
 
 export interface GatewayOwner {
@@ -35,6 +38,8 @@ export interface GatewayOwner {
 export interface GatewayRequest {
   prompt: string;
   signal?: AbortSignal;
+  /** Epoch milliseconds by which the caller needs an answer (the pipeline deadline). Retries respect it. */
+  deadline?: number;
   /** "retry" marks a validation retry: billed like any call, never answered from the reuse cache. */
   purpose?: "primary" | "retry";
 }
@@ -105,6 +110,13 @@ export class AiGateway {
   private reservedCostUsd = 0;
   private consecutiveFailures = 0;
   private breakerOpenUntil = 0;
+  /**
+   * A configuration failure the service confirmed (rejected credentials, or an unknown model). While it
+   * holds, AI is reported unavailable and calls get the same answer without contacting the service. It ends
+   * when the credentials change (another fingerprint) or after breakerMaxBackoffMs, when one real request
+   * may test the configuration again. Not part of the breaker: it never counts as an outage.
+   */
+  private configHold: { kind: GatewayFailureKind; fingerprint: string | undefined; until: number } | null = null;
   private readonly cache = new Map<string, { result: ProviderResult; expires: number }>();
 
   constructor(options: AiGatewayOptions) {
@@ -147,6 +159,10 @@ export class AiGateway {
   /** For GET /api/ai/status: availability and a coarse hint only. */
   available(): { available: true } | { available: false; try: "soon" | "later" } {
     this.ledger.maybeProbe();
+    // No credentials: no call can succeed. A local check; the service is not contacted.
+    if (this.provider.isConfigured?.() === false) return { available: false, try: "later" };
+    // Credentials (or the model) the service rejected recently: a present key is not a working key.
+    if (this.activeConfigHold()) return { available: false, try: "later" };
     if (this.pressure() === "paused") return { available: false, try: "later" };
     const wait = this.breakerOpenUntil - this.clock();
     if (wait > 0) return { available: false, try: wait > this.limits.soonThresholdMs ? "later" : "soon" };
@@ -179,6 +195,9 @@ export class AiGateway {
     if (breakerWait > 0) {
       return fail(breakerWait > this.limits.soonThresholdMs ? "unavailable-later" : "unavailable-soon", "breaker-open");
     }
+    // A confirmed configuration failure: the same answer as last time, without sending anything.
+    const hold = this.activeConfigHold();
+    if (hold) return fail(hold.kind, "config-hold");
 
     // 3. Reuse of an identical answer (conserving only; never for a retry).
     const retry = request.purpose === "retry";
@@ -222,9 +241,19 @@ export class AiGateway {
     this.push(this.ipBurst, ip, ipEntry);
 
     let slotHeld = false;
+    // Each permitted retry reserves one more request's estimate, so calls in flight cannot together promise
+    // more than the budget. Released with the call; only usage the provider reports is ever recorded.
+    let retryReserved = 0;
+    const permitRetry = (): boolean => {
+      if (!this.permitUpstreamRetry(estCost)) return false;
+      retryReserved += estCost;
+      this.reservedCostUsd += estCost;
+      return true;
+    };
     const release = (): void => {
       this.ownerInFlight.delete(ownerId);
-      this.reservedCostUsd = Math.max(0, this.reservedCostUsd - estCost);
+      this.reservedCostUsd = Math.max(0, this.reservedCostUsd - estCost - retryReserved);
+      retryReserved = 0;
       if (slotHeld) {
         this.globalInFlight -= 1;
         slotHeld = false;
@@ -258,8 +287,15 @@ export class AiGateway {
       if (request.signal?.aborted) controller.abort();
       request.signal?.addEventListener("abort", onAbort, { once: true });
       const timer = setTimeout(() => controller.abort(), this.limits.callTimeoutMs);
+      // The earlier of the caller's deadline and this call's own timeout: no retry starts past either.
+      const deadline = Math.min(request.deadline ?? Number.POSITIVE_INFINITY, this.clock() + this.limits.callTimeoutMs);
       try {
-        const result = await generateWithUsage(this.provider, { prompt: request.prompt, signal: controller.signal });
+        const result = await generateWithUsage(this.provider, {
+          prompt: request.prompt,
+          signal: controller.signal,
+          deadline,
+          permitRetry,
+        });
         this.consecutiveFailures = 0;
         // Use each reported part as is; estimate only the part the provider did not report.
         const inReported = result.usage.inputReported ?? result.usage.reported;
@@ -298,8 +334,13 @@ export class AiGateway {
 
   /** Provider-shaped view for one owner. Failures throw GatewayError with only the coarse kind. */
   asProvider(owner: GatewayOwner, purpose: "primary" | "retry" = "primary"): AIProvider {
-    const run = async (input: { prompt: string; signal: AbortSignal }): Promise<ProviderResult> => {
-      const outcome = await this.call(owner, { prompt: input.prompt, signal: input.signal, purpose });
+    const run = async (input: GenerateInput): Promise<ProviderResult> => {
+      const outcome = await this.call(owner, {
+        prompt: input.prompt,
+        signal: input.signal,
+        ...(input.deadline !== undefined ? { deadline: input.deadline } : {}),
+        purpose,
+      });
       if (!outcome.ok) throw new GatewayError(outcome.kind);
       return outcome.result;
     };
@@ -315,6 +356,38 @@ export class AiGateway {
   }
 
   // ---- internals -----------------------------------------------------------
+
+  /** The configuration hold, if it still applies. A changed key or an expired hold ends it. */
+  private activeConfigHold(): { kind: GatewayFailureKind } | null {
+    const hold = this.configHold;
+    if (!hold) return null;
+    if (this.clock() >= hold.until || this.provider.credentialFingerprint?.() !== hold.fingerprint) {
+      this.configHold = null;
+      this.log("gateway:config-hold-cleared");
+      return null;
+    }
+    return hold;
+  }
+
+  /**
+   * One retry of a call already in flight asks here first, so retries share the global request rate
+   * (globalRequestsPerMinute counts actual upstream requests, not only calls) and the daily budget. A retry
+   * is refused, never queued, when the rate window is full, when AI is paused, when the breaker is open, or
+   * when the budget has no room for one more request of `estCost`. A "yes" takes a rate slot; the caller
+   * then reserves `estCost` until the call ends.
+   */
+  private permitUpstreamRetry(estCost: number): boolean {
+    const now = this.clock();
+    while (this.rateStamps.length > 0 && now - this.rateStamps[0] >= RATE_WINDOW_MS) this.rateStamps.shift();
+    const day = this.ledger.today();
+    const noBudget = !day || day.costUsd + this.reservedCostUsd + estCost > this.budgetUsd;
+    if (this.pressure() === "paused" || this.breakerOpenUntil > now || this.rateStamps.length >= this.limits.globalRequestsPerMinute || noBudget) {
+      this.log("gateway:retry-refused");
+      return false;
+    }
+    this.rateStamps.push(now);
+    return true;
+  }
 
   private costOf(inTok: number, outTok: number): number {
     return (inTok * this.limits.inputUsdPerMillion + outTok * this.limits.outputUsdPerMillion) / 1_000_000;
@@ -350,7 +423,19 @@ export class AiGateway {
     const cls = error instanceof ProviderError ? error.errorClass : "other";
     let kind: GatewayFailureKind = "unavailable-soon";
     if (cls === "config") {
-      kind = "unavailable-later";
+      // A configuration problem is not a service outage: it never counts toward the breaker. Rejected
+      // credentials get their own message; a missing key or model keeps the "later" wording it always had.
+      if (error instanceof ProviderError && error.kind === "auth") {
+        kind = "misconfigured";
+        this.log("gateway:upstream-auth");
+      } else {
+        kind = "unavailable-later";
+      }
+      // Confirmed by the service (not a missing key, which is checked locally): hold it for status and calls.
+      if (error instanceof ProviderError && (error.kind === "auth" || error.kind === "not-found")) {
+        this.configHold = { kind, fingerprint: this.provider.credentialFingerprint?.(), until: this.clock() + this.limits.breakerMaxBackoffMs };
+        this.log("gateway:config-hold");
+      }
     } else if (cls === "quota" || cls === "other") {
       // Upstream 429 or 5xx: count toward the breaker. Our own limits never reach here.
       this.consecutiveFailures += 1;
@@ -364,6 +449,8 @@ export class AiGateway {
         );
       }
       if (hinted !== undefined) backoff = Math.max(backoff ?? 0, Math.min(hinted, this.limits.breakerMaxBackoffMs));
+      // A used-up quota (the provider said so) will not recover in seconds: pause at once, for the longest step.
+      if (error instanceof ProviderError && error.quotaExhausted) backoff = this.limits.breakerMaxBackoffMs;
       if (backoff !== undefined) {
         this.breakerOpenUntil = this.clock() + backoff;
         if (backoff > this.limits.soonThresholdMs) kind = "unavailable-later";
