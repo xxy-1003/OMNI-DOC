@@ -102,8 +102,13 @@ Known test failures, also present before the current changes: `sandboxFixtures`,
 
 ## Known gaps
 
-- No license file has been chosen yet.
 - The Midnight Archive demo documents are not in the repository.
 - No hosted preview exists; run OMNI locally as above.
 - Row links for a Gemini table were verified with live Gemini output. A table whose rows do not each match one distinct scene keeps table-level updates (no row links).
 - Gemini's first answer often fails OMNI's checks; OMNI retries once, so a view usually takes two calls.
+
+## License
+
+OMNI is released under the MIT License. See [LICENSE](LICENSE) for the full text.
+
+Copyright (c) 2026 Chimera. Third-party packages keep their own licenses.
